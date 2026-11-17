@@ -1,4 +1,4 @@
-package io.simplydvb.tv
+package io.simplytv
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,7 +16,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import io.simplydvb.tv.ui.LiveActivity
+import io.simplytv.ui.LiveActivity
 
 /**
  * Optional autostart of the own player: when the TV starts and when it wakes up from

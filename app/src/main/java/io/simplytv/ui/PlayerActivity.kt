@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.os.Bundle
@@ -14,9 +14,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import io.simplydvb.tv.R
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.player.Players
+import io.simplytv.R
+import io.simplytv.Server
+import io.simplytv.player.Players
 import kotlin.concurrent.thread
 
 /** Plays a recording from the server (seeking with the remote's arrows). */

@@ -1,4 +1,4 @@
-package io.simplydvb.tv.htsp
+package io.simplytv.htsp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

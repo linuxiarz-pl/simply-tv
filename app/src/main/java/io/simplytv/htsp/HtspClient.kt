@@ -1,4 +1,4 @@
-package io.simplydvb.tv.htsp
+package io.simplytv.htsp
 
 import android.util.Log
 import java.io.BufferedInputStream

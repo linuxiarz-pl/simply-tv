@@ -1,9 +1,9 @@
-package io.simplydvb.tv
+package io.simplytv
 
 import android.content.Context
-import io.simplydvb.tv.htsp.HtsMsg
-import io.simplydvb.tv.tif.HDvr
-import io.simplydvb.tv.tif.HEvent
+import io.simplytv.htsp.HtsMsg
+import io.simplytv.tif.HDvr
+import io.simplytv.tif.HEvent
 
 /** Recording requests on the server (shared by the guide and the player). */
 object Dvr {

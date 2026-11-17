@@ -1,9 +1,9 @@
-package io.simplydvb.tv
+package io.simplytv
 
 import android.content.Context
 import android.net.Uri
-import io.simplydvb.tv.htsp.HtsMsg
-import io.simplydvb.tv.htsp.HtspClient
+import io.simplytv.htsp.HtsMsg
+import io.simplytv.htsp.HtspClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID

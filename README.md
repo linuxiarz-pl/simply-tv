@@ -1,6 +1,6 @@
 # simply-tv
 
-Android TV app for [simply-dvb](../simply-dvb) (works with tvheadend too). It makes the DVB
+Android TV app for [simply-dvb](../simple-dvbt) (works with tvheadend too). It makes the DVB
 server a **source of the TV's own live-TV app** (Android TV Input Framework): channels with
 logos and the programme guide appear in the TV's channel list and guide, and playback runs in
 the TV's player with hardware decoding (HEVC, AC-3/E-AC-3, MPEG-2…).
@@ -56,6 +56,10 @@ simply-tv keeps a list of servers (*Servers* on the start screen, also opened by
 * **TV app source on/off** – whether its channels are loaded into the TV's own live-TV app. Several servers can feed the TV app at once; the server name is shown as the channel's network. Switching a server off removes its channels (and recordings) from the TV app on the next sync.
 * **Load channels into the TV app** syncs all enabled servers right away.
 
+## Moving from 0.8 and older (`io.simplydvb.tv`)
+
+From 0.9 the app id is `io.simplytv`, so Android installs it as a new app next to the old one. After installing: add the server again (QR pairing), switch autostart on again if you used it, set up the channels in the TV app (the input is new), then uninstall the old one: `adb uninstall io.simplydvb.tv`.
+
 ## Start screen
 
 The player comes first: *Watch TV* has the focus, so OK opens it on the last channel. Under the title the screen shows that channel and what is on it right now, with a progress bar – read from the server (`/api/epg/events/grid`), refreshed when the programme ends. Below: Programme guide, Recordings, TV app (the TV's built-in live-TV app with the simply-tv channels), Servers and Settings; then the active server's state with a Sync button; at the bottom the remote's keys in the player.
@@ -78,7 +82,7 @@ The tuner card (top right, optional) shows the adapter, frequency, lock, three s
 
 **Smooth video:** *Tunnelled video playback* (*Settings*, on by default) lets the TV's own video pipeline decode and sync the picture – the same path the built-in tuner uses. If a channel shows no picture with it, switch it off. The tuner card's white line shows what the TV does with the stream: resolution, frames shown per second, dropped frames (red), buffer and decoder; the last line shows simply-dvb's driver timing (time of a signal statistics read and the longest pause in the stream).
 
-**Start with the TV:** *Start the player with the TV* (*Settings*) opens the own player on the last channel when the TV boots and when it wakes up from standby. Android only lets an app open a screen from the background with the *Display over other apps* permission – the app opens that settings screen; if the TV has none, grant it once from a computer: `adb shell appops set io.simplydvb.tv SYSTEM_ALERT_WINDOW allow`. The home screen also has a second tile, *simply-tv Live*, that goes straight into the player. The TV button on the remote always opens the TV's own TV app – simply-tv channels play there too (via the TV input).
+**Start with the TV:** *Start the player with the TV* (*Settings*) opens the own player on the last channel when the TV boots and when it wakes up from standby. Android only lets an app open a screen from the background with the *Display over other apps* permission – the app opens that settings screen; if the TV has none, grant it once from a computer: `adb shell appops set io.simplytv SYSTEM_ALERT_WINDOW allow`. The home screen also has a second tile, *simply-tv Live*, that goes straight into the player. The TV button on the remote always opens the TV's own TV app – simply-tv channels play there too (via the TV input).
 
 ## First start
 
@@ -96,7 +100,7 @@ Manually:
 ## Layout
 
 ```
-app/src/main/java/io/simplydvb/tv/
+app/src/main/java/io/simplytv/
   htsp/      HTSMSG codec and HTSP client (hello, SHA-1 auth, request/response, async)
   tif/       TvInputService (playback + recording sessions), EPG/channel sync, WorkManager job
   player/    ExoPlayer setup for DVB MPEG-TS

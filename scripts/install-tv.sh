@@ -15,7 +15,7 @@ APK="${2:-$(ls -t dist/simply-tv-*.apk 2>/dev/null | head -1)}"
 [ -f "$APK" ] || { echo "no APK – run scripts/build-apk.sh first" >&2; exit 1; }
 case "$TV" in *:*) ;; *) TV="$TV:5555" ;; esac
 
-STEPS="adb connect $TV && sleep 2 && adb -s $TV install -r '$APK' && adb -s $TV shell am start -n io.simplydvb.tv/.ui.MainActivity"
+STEPS="adb connect $TV && sleep 2 && adb -s $TV install -r '$APK' && adb -s $TV shell am start -n io.simplytv/.ui.MainActivity"
 echo ">> connecting to $TV (confirm on the TV if asked) and installing $APK"
 if command -v adb >/dev/null 2>&1; then
   bash -c "$STEPS"

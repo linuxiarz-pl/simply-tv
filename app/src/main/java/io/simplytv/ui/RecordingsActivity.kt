@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -11,12 +11,12 @@ import android.view.View
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
-import io.simplydvb.tv.R
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.htsp.HtsMsg
-import io.simplydvb.tv.tif.EpgSync
-import io.simplydvb.tv.tif.HDvr
-import io.simplydvb.tv.tif.SyncWorker
+import io.simplytv.R
+import io.simplytv.Server
+import io.simplytv.htsp.HtsMsg
+import io.simplytv.tif.EpgSync
+import io.simplytv.tif.HDvr
+import io.simplytv.tif.SyncWorker
 import java.text.DateFormat
 import java.util.Date
 import kotlin.concurrent.thread

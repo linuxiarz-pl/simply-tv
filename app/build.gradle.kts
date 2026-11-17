@@ -13,15 +13,15 @@ val signing = Properties().apply {
 }
 
 android {
-    namespace = "io.simplydvb.tv"
+    namespace = "io.simplytv"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "io.simplydvb.tv"
+        applicationId = "io.simplytv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.8.0"
+        versionCode = 10
+        versionName = "0.9.0"
     }
 
     signingConfigs {

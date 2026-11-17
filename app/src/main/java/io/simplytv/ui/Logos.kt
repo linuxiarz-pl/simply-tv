@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
 import android.widget.ImageView
-import io.simplydvb.tv.Server
+import io.simplytv.Server
 import java.util.concurrent.Executors
 
 /** Channel logos from the server, loaded in the background and kept in memory. */

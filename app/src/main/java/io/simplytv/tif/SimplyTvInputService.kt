@@ -1,4 +1,4 @@
-package io.simplydvb.tv.tif
+package io.simplytv.tif
 
 import android.content.Context
 import android.media.PlaybackParams
@@ -25,11 +25,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.SubtitleView
-import io.simplydvb.tv.R
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.ServerConfig
-import io.simplydvb.tv.htsp.HtsMsg
-import io.simplydvb.tv.player.Players
+import io.simplytv.R
+import io.simplytv.Server
+import io.simplytv.ServerConfig
+import io.simplytv.htsp.HtsMsg
+import io.simplytv.player.Players
 import java.util.concurrent.Executors
 
 /**

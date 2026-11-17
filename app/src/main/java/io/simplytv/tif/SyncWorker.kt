@@ -1,4 +1,4 @@
-package io.simplydvb.tv.tif
+package io.simplytv.tif
 
 import android.content.Context
 import android.util.Log
@@ -11,7 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import io.simplydvb.tv.ServerConfig
+import io.simplytv.ServerConfig
 import java.util.concurrent.TimeUnit
 
 /** Background sync of channels, programme guide and recordings (hourly + on demand). */

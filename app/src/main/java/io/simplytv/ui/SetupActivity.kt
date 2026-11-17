@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.os.Bundle
@@ -18,11 +18,11 @@ import java.net.URL
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
-import io.simplydvb.tv.R
-import io.simplydvb.tv.ServerConfig
-import io.simplydvb.tv.htsp.HtspClient
-import io.simplydvb.tv.tif.EpgSync
-import io.simplydvb.tv.tif.SyncWorker
+import io.simplytv.R
+import io.simplytv.ServerConfig
+import io.simplytv.htsp.HtspClient
+import io.simplytv.tif.EpgSync
+import io.simplytv.tif.SyncWorker
 import kotlin.concurrent.thread
 
 /**

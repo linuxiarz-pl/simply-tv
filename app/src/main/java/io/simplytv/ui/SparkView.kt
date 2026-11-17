@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.content.Context
 import android.graphics.Canvas

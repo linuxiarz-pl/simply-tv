@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -30,17 +30,17 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import io.simplydvb.tv.Dvr
-import io.simplydvb.tv.Prefs
-import io.simplydvb.tv.R
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.ServerConfig
-import io.simplydvb.tv.player.ByteMeter
-import io.simplydvb.tv.player.Players
-import io.simplydvb.tv.tif.EpgSync
-import io.simplydvb.tv.tif.HChannel
-import io.simplydvb.tv.tif.HDvr
-import io.simplydvb.tv.tif.HEvent
+import io.simplytv.Dvr
+import io.simplytv.Prefs
+import io.simplytv.R
+import io.simplytv.Server
+import io.simplytv.ServerConfig
+import io.simplytv.player.ByteMeter
+import io.simplytv.player.Players
+import io.simplytv.tif.EpgSync
+import io.simplytv.tif.HChannel
+import io.simplytv.tif.HDvr
+import io.simplytv.tif.HEvent
 import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date

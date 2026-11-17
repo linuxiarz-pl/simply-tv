@@ -1,4 +1,4 @@
-package io.simplydvb.tv
+package io.simplytv
 
 import android.content.Context
 

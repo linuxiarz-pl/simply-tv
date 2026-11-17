@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.content.Context
 import android.graphics.Canvas
@@ -14,9 +14,9 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
-import io.simplydvb.tv.R
-import io.simplydvb.tv.tif.HChannel
-import io.simplydvb.tv.tif.HEvent
+import io.simplytv.R
+import io.simplytv.tif.HChannel
+import io.simplytv.tif.HEvent
 import java.text.DateFormat
 import java.util.Date
 

@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.content.Context
@@ -13,12 +13,12 @@ import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import io.simplydvb.tv.AutoStart
-import io.simplydvb.tv.R
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.ServerConfig
-import io.simplydvb.tv.tif.EpgSync
-import io.simplydvb.tv.tif.SyncWorker
+import io.simplytv.AutoStart
+import io.simplytv.R
+import io.simplytv.Server
+import io.simplytv.ServerConfig
+import io.simplytv.tif.EpgSync
+import io.simplytv.tif.SyncWorker
 import java.security.MessageDigest
 import java.text.DateFormat
 import java.util.Date

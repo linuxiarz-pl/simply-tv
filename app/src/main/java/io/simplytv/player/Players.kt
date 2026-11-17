@@ -1,4 +1,4 @@
-package io.simplydvb.tv.player
+package io.simplytv.player
 
 import android.content.Context
 import androidx.annotation.OptIn

@@ -1,4 +1,4 @@
-package io.simplydvb.tv.tif
+package io.simplytv.tif
 
 import android.content.ComponentName
 import android.content.ContentProviderOperation
@@ -8,8 +8,8 @@ import android.content.Context
 import android.media.tv.TvContract
 import android.net.Uri
 import android.util.Log
-import io.simplydvb.tv.Server
-import io.simplydvb.tv.htsp.HtsMsg
+import io.simplytv.Server
+import io.simplytv.htsp.HtsMsg
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.CountDownLatch
@@ -57,7 +57,7 @@ object EpgSync {
         ctx: Context,
         epgDays: Int = 7,
         withEpg: Boolean = true,
-        server: io.simplydvb.tv.ServerConfig = io.simplydvb.tv.ServerConfig.load(ctx),
+        server: io.simplytv.ServerConfig = io.simplytv.ServerConfig.load(ctx),
     ): Snapshot = Server.session(ctx, server) { client ->
         val channels = ArrayList<HChannel>()
         val events = ArrayList<HEvent>()
@@ -117,11 +117,11 @@ object EpgSync {
     fun key(serverId: String, id: Long) = "$serverId:$id"
 
     /** Splits a key back into (server, id); old single-server rows have no server part. */
-    fun parseKey(ctx: Context, key: String?): Pair<io.simplydvb.tv.ServerConfig, Long>? {
+    fun parseKey(ctx: Context, key: String?): Pair<io.simplytv.ServerConfig, Long>? {
         if (key.isNullOrEmpty()) return null
         val i = key.lastIndexOf(':')
         val id = key.substring(i + 1).toLongOrNull() ?: return null
-        val server = if (i > 0) io.simplydvb.tv.ServerConfig.byId(ctx, key.substring(0, i)) else io.simplydvb.tv.ServerConfig.load(ctx)
+        val server = if (i > 0) io.simplytv.ServerConfig.byId(ctx, key.substring(0, i)) else io.simplytv.ServerConfig.load(ctx)
         return (server ?: return null) to id
     }
 
@@ -132,7 +132,7 @@ object EpgSync {
      * Returns the number of channels in the TV.
      */
     fun run(ctx: Context): Int {
-        val servers = io.simplydvb.tv.ServerConfig.all(ctx)
+        val servers = io.simplytv.ServerConfig.all(ctx)
         val enabled = servers.filter { it.tvInput && it.configured }
         val keepServers = enabled.map { it.id }.toMutableSet()
         val errors = ArrayList<String>()
@@ -189,7 +189,7 @@ object EpgSync {
         return out
     }
 
-    private fun writeChannels(ctx: Context, srv: io.simplydvb.tv.ServerConfig, channels: List<HChannel>): Map<Long, Long> {
+    private fun writeChannels(ctx: Context, srv: io.simplytv.ServerConfig, channels: List<HChannel>): Map<Long, Long> {
         val cr = ctx.contentResolver
         val input = inputId(ctx)
         val existing = channelRows(ctx).filterKeys { it.startsWith(srv.id + ":") }
@@ -274,7 +274,7 @@ object EpgSync {
         return TvContract.Programs.Genres.encode(g)
     }
 
-    private fun writePrograms(ctx: Context, srv: io.simplydvb.tv.ServerConfig, rows: Map<Long, Long>, events: List<HEvent>) {
+    private fun writePrograms(ctx: Context, srv: io.simplytv.ServerConfig, rows: Map<Long, Long>, events: List<HEvent>) {
         val cr = ctx.contentResolver
         val now = System.currentTimeMillis()
         val ops = ArrayList<ContentProviderOperation>()
@@ -329,7 +329,7 @@ object EpgSync {
         }
     }
 
-    private fun writeRecordings(ctx: Context, srv: io.simplydvb.tv.ServerConfig, rows: Map<Long, Long>, dvr: List<HDvr>) {
+    private fun writeRecordings(ctx: Context, srv: io.simplytv.ServerConfig, rows: Map<Long, Long>, dvr: List<HDvr>) {
         val cr = ctx.contentResolver
         val input = inputId(ctx)
         val existing = HashMap<Long, Long>()

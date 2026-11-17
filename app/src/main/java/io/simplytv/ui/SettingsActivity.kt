@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -10,10 +10,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import io.simplydvb.tv.AutoStart
-import io.simplydvb.tv.Prefs
-import io.simplydvb.tv.R
-import io.simplydvb.tv.ServerConfig
+import io.simplytv.AutoStart
+import io.simplytv.Prefs
+import io.simplytv.R
+import io.simplytv.ServerConfig
 
 /**
  * Settings: OSD, player, start-up and servers. Rows on the right; the left column explains

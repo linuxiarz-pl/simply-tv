@@ -1,4 +1,4 @@
-package io.simplydvb.tv.ui
+package io.simplytv.ui
 
 import android.content.Context
 import android.view.LayoutInflater
@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
-import io.simplydvb.tv.R
+import io.simplytv.R
 
 /** One list row: icon (optional), two lines of text and a badge on the right. */
 data class Row(

@@ -1,4 +1,4 @@
-package io.simplydvb.tv.htsp
+package io.simplytv.htsp
 
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
