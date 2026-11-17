@@ -1,6 +1,6 @@
 # simply-tv
 
-Android TV app for [simply-dvb](../simple-dvbt) (works with tvheadend too). It makes the DVB
+Android TV app for [simply-dvb](../simply-dvb) (works with tvheadend too). It makes the DVB
 server a **source of the TV's own live-TV app** (Android TV Input Framework): channels with
 logos and the programme guide appear in the TV's channel list and guide, and playback runs in
 the TV's player with hardware decoding (HEVC, AC-3/E-AC-3, MPEG-2…).
