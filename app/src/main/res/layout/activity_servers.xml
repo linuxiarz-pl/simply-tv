@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="40dp">
+
+    <TextView style="@style/Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/servers" />
+    <TextView style="@style/Muted" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:maxWidth="900dp" android:lineSpacingExtra="3dp" android:text="@string/servers_hint" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="20dp" android:layout_weight="1" android:orientation="horizontal">
+        <ListView android:id="@+id/list" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:divider="@color/line" android:dividerHeight="1dp" android:listSelector="@drawable/list_item" />
+        <LinearLayout android:layout_width="340dp" android:layout_height="wrap_content" android:layout_marginStart="32dp" android:orientation="vertical">
+            <Button android:id="@+id/add" style="@style/TvButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/add_server" />
+            <Button android:id="@+id/load" style="@style/TvButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:drawableStart="@drawable/ic_sync" android:drawablePadding="14dp" android:text="@string/load_into_tv" />
+            <TextView android:id="@+id/result" style="@style/Muted" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:lineSpacingExtra="3dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,171 @@
+package io.simplydvb.tv.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import io.simplydvb.tv.AutoStart
+import io.simplydvb.tv.Prefs
+import io.simplydvb.tv.R
+import io.simplydvb.tv.ServerConfig
+
+/**
+ * Settings: OSD, player, start-up and servers. Rows on the right; the left column explains
+ * the highlighted row, so the list stays short enough for a TV screen.
+ */
+class SettingsActivity : Activity() {
+    /** Refreshes the value shown on each row (after changes, on return from other screens). */
+    private val refreshers = ArrayList<() -> Unit>()
+    private lateinit var rows: LinearLayout
+    private lateinit var hint: TextView
+    private var first: View? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
+        rows = findViewById(R.id.rows)
+        hint = findViewById(R.id.hint)
+
+        section(R.string.set_sec_osd)
+        toggle(R.drawable.ic_info, R.string.set_osd_zap, R.string.set_osd_zap_desc, "osd_on_zap", true)
+        choice(
+            R.drawable.ic_guide, R.string.set_osd_seconds, R.string.set_osd_seconds_desc,
+            value = { getString(R.string.set_seconds, Prefs.osdSeconds(this)) },
+        ) {
+            val opts = Prefs.OSD_SECONDS
+            val cur = opts.indexOf(Prefs.osdSeconds(this))
+            Prefs.set(this, "osd_seconds", opts[(cur + 1) % opts.size])
+        }
+        toggle(R.drawable.ic_antenna, R.string.set_osd_tech, R.string.set_osd_tech_desc, "osd_tech", true)
+        toggle(R.drawable.ic_recordings, R.string.set_osd_desc, R.string.set_osd_desc_desc, "osd_desc", true)
+
+        section(R.string.set_sec_player)
+        toggle(R.drawable.ic_antenna, R.string.set_tuner_card, R.string.set_tuner_card_desc, "tuner_info", false)
+        toggle(R.drawable.ic_tv, R.string.tunneling, R.string.set_tunneling_desc, "tunneling", true)
+
+        section(R.string.set_sec_start)
+        row(
+            R.drawable.ic_play, getString(R.string.autostart), getString(R.string.set_autostart_desc),
+            value = {
+                val on = AutoStart.enabled(this)
+                (if (!on) getString(R.string.off) else if (AutoStart.allowed(this)) getString(R.string.on) else getString(R.string.autostart_needs_permission)) to on
+            },
+        ) { toggleAutostart() }
+
+        section(R.string.set_sec_servers)
+        row(
+            R.drawable.ic_server, getString(R.string.set_servers), getString(R.string.set_servers_desc),
+            value = {
+                val all = ServerConfig.all(this)
+                val active = ServerConfig.load(this)
+                (if (all.isEmpty()) "–" else active.label + if (all.size > 1) "  +${all.size - 1}" else "") to null
+            },
+        ) { startActivity(Intent(this, ServersActivity::class.java)) }
+
+        section(R.string.set_sec_about)
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        row(R.drawable.ic_info, getString(R.string.set_version), "simply-tv $version", value = { version to null }, click = null)
+
+        first?.requestFocus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshers.forEach { it() }
+    }
+
+    private fun section(title: Int) {
+        val d = resources.displayMetrics.density
+        val tv = TextView(this, null, 0, R.style.OsdLabel).apply {
+            setText(title)
+            setPadding((4 * d).toInt(), ((if (rows.childCount == 0) 0 else 22) * d).toInt(), 0, (4 * d).toInt())
+        }
+        rows.addView(tv)
+    }
+
+    private fun toggle(icon: Int, title: Int, desc: Int, key: String, def: Boolean) =
+        row(icon, getString(title), getString(desc), value = {
+            val on = Prefs.bool(this, key, def)
+            getString(if (on) R.string.on else R.string.off) to on
+        }) { Prefs.set(this, key, !Prefs.bool(this, key, def)) }
+
+    private fun choice(icon: Int, title: Int, desc: Int, value: () -> String, click: () -> Unit) =
+        row(icon, getString(title), getString(desc), value = { value() to null }, click = click)
+
+    /**
+     * Adds a row. `value` returns the text on the right and whether it is a switch
+     * (true / false: green / grey pill, null: plain value).
+     */
+    private fun row(icon: Int, title: String, desc: String, value: () -> Pair<String, Boolean?>, click: (() -> Unit)?) {
+        val v = LayoutInflater.from(this).inflate(R.layout.setting_row, rows, false)
+        v.findViewById<ImageView>(R.id.s_icon).setImageResource(icon)
+        v.findViewById<TextView>(R.id.s_title).text = title
+        // the description is shown in the left column for the highlighted row
+        v.findViewById<TextView>(R.id.s_desc).visibility = View.GONE
+        val valueView = v.findViewById<TextView>(R.id.s_value)
+        val refresh = {
+            val (text, on) = value()
+            valueView.text = text
+            when (on) {
+                true -> {
+                    valueView.setBackgroundResource(R.drawable.pill_on)
+                    valueView.setTextColor(getColor(R.color.green))
+                }
+                false -> {
+                    valueView.setBackgroundResource(R.drawable.pill_off)
+                    valueView.setTextColor(getColor(R.color.muted))
+                }
+                null -> {
+                    valueView.background = null
+                    valueView.setTextColor(getColor(R.color.muted))
+                }
+            }
+        }
+        refresh()
+        refreshers.add(refresh)
+        v.setOnFocusChangeListener { _, has ->
+            if (has) {
+                hint.text = desc
+                // keep the section header of the first row visible when scrolling up
+                if (rows.indexOfChild(v) <= 1) findViewById<View>(R.id.scroll).scrollTo(0, 0)
+            }
+        }
+        if (click != null) {
+            v.setOnClickListener {
+                click()
+                refresh()
+            }
+        } else {
+            v.isClickable = false
+        }
+        rows.addView(v)
+        if (first == null) first = v
+    }
+
+    private fun toggleAutostart() {
+        val on = !AutoStart.enabled(this)
+        AutoStart.setEnabled(this, on)
+        if (on && !AutoStart.allowed(this)) {
+            AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.autostart)
+                .setMessage(getString(R.string.autostart_permission, packageName))
+                .setPositiveButton(R.string.open_settings) { _, _ ->
+                    if (!AutoStart.requestPermission(this)) {
+                        Toast.makeText(this, getString(R.string.autostart_no_settings), Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        }
+    }
+}

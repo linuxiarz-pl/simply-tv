@@ -1,0 +1,398 @@
+package io.simplydvb.tv.tif
+
+import android.content.Context
+import android.media.PlaybackParams
+import android.media.tv.TvContentRating
+import android.media.tv.TvContract
+import android.media.tv.TvInputManager
+import android.media.tv.TvInputService
+import android.media.tv.TvTrackInfo
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.Surface
+import android.view.View
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.SubtitleView
+import io.simplydvb.tv.R
+import io.simplydvb.tv.Server
+import io.simplydvb.tv.ServerConfig
+import io.simplydvb.tv.htsp.HtsMsg
+import io.simplydvb.tv.player.Players
+import java.util.concurrent.Executors
+
+/**
+ * TV input: makes simply-dvb a source in the TV's own live-TV app (Sony: TV / inputs).
+ * Channels and the guide come from [EpgSync]; tuning plays the server's MPEG-TS stream
+ * with ExoPlayer on the surface the TV app provides (hardware decoding of HEVC, AC-3…).
+ */
+/** Server and server-side channel id of a channel row in the TV database. */
+internal fun channelOf(ctx: Context, channelUri: Uri): Pair<ServerConfig, Long> {
+    val key = ctx.contentResolver.query(
+        channelUri, arrayOf(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID), null, null, null,
+    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    return EpgSync.parseKey(ctx, key)
+        ?: throw IllegalStateException("unknown channel $channelUri (server removed?)")
+}
+
+class SimplyTvInputService : TvInputService() {
+
+    override fun onCreate() {
+        super.onCreate()
+        SyncWorker.schedule(this)
+    }
+
+    override fun onCreateSession(inputId: String): Session = PlayerSession(this)
+
+    override fun onCreateRecordingSession(inputId: String): RecordingSession = DvrSession(this)
+
+    // ------------------------------------------------------------------ playback
+
+    @OptIn(UnstableApi::class)
+    private class PlayerSession(private val ctx: Context) : Session(ctx), Player.Listener {
+        private val main = Handler(Looper.getMainLooper())
+        private val io = Executors.newSingleThreadExecutor()
+        private val player = Players.create(ctx, live = true).also { it.addListener(this) }
+        private var subtitles: SubtitleView? = null
+        private var current: Uri? = null
+        private var retries = 0
+        private var recorded = false
+        private var tuneSeq = 0
+
+        init {
+            setOverlayViewEnabled(true)
+        }
+
+        override fun onCreateOverlayView(): View {
+            val v = LayoutInflater.from(ctx).inflate(R.layout.overlay, null)
+            subtitles = v.findViewById(R.id.subtitles)
+            return v
+        }
+
+        override fun onRelease() {
+            player.release()
+            io.shutdownNow()
+        }
+
+        override fun onSetSurface(surface: Surface?): Boolean {
+            player.setVideoSurface(surface)
+            return true
+        }
+
+        override fun onSetStreamVolume(volume: Float) {
+            player.volume = volume
+        }
+
+        override fun onSetCaptionEnabled(enabled: Boolean) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build()
+        }
+
+        override fun onTune(channelUri: Uri): Boolean {
+            current = channelUri
+            recorded = false
+            retries = 0
+            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
+            notifyTimeShiftStatusChanged(TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED)
+            player.stop()
+            start(channelUri)
+            return true
+        }
+
+        private fun start(channelUri: Uri) {
+            val seq = ++tuneSeq
+            io.execute {
+                try {
+                    val (srv, serviceId) = channelOf(ctx, channelUri)
+                    val url = Server.session(ctx, srv) { Server.ticketUrl(ctx, it, channelId = serviceId, c = srv) }
+                    main.post {
+                        if (seq != tuneSeq) return@post
+                        play(url, live = true)
+                        notifyContentAllowed()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "tune failed: ${e.message}")
+                    main.post { if (seq == tuneSeq) notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN) }
+                }
+            }
+        }
+
+        private fun play(url: Uri, live: Boolean) {
+            val item = MediaItem.Builder().setUri(url)
+                .setMimeType(MimeTypes.VIDEO_MP2T)
+                .build()
+            player.setMediaItem(item)
+            player.prepare()
+            player.playWhenReady = true
+            Log.i(TAG, "playing ${url.buildUpon().clearQuery().build()} (live=$live)")
+        }
+
+        // ---- recorded programmes (TvView.timeShiftPlay with a RecordedPrograms uri)
+
+        override fun onTimeShiftPlay(recordedProgramUri: Uri) {
+            recorded = true
+            tuneSeq++
+            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
+            player.stop()
+            val seq = tuneSeq
+            io.execute {
+                try {
+                    val data = ctx.contentResolver.query(
+                        recordedProgramUri, arrayOf(TvContract.RecordedPrograms.COLUMN_RECORDING_DATA_URI), null, null, null,
+                    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    val segs = Uri.parse(data ?: "").pathSegments
+                    val srv = segs.getOrNull(0)?.let { ServerConfig.byId(ctx, it) }
+                        ?: throw IllegalStateException("the server of this recording is not configured")
+                    val dvrId = segs.getOrNull(1)?.toLongOrNull()
+                        ?: throw IllegalStateException("not a simply-tv recording")
+                    val url = Server.session(ctx, srv) { Server.ticketUrl(ctx, it, dvrId = dvrId, c = srv) }
+                    main.post {
+                        if (seq != tuneSeq) return@post
+                        play(url, live = false)
+                        notifyTimeShiftStatusChanged(TvInputManager.TIME_SHIFT_STATUS_AVAILABLE)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "recording playback failed: ${e.message}")
+                    main.post { notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN) }
+                }
+            }
+        }
+
+        override fun onTimeShiftPause() {
+            player.playWhenReady = false
+        }
+
+        override fun onTimeShiftResume() {
+            player.playWhenReady = true
+        }
+
+        override fun onTimeShiftSeekTo(timeMs: Long) {
+            player.seekTo(timeMs - startOffset())
+        }
+
+        override fun onTimeShiftSetPlaybackParams(params: PlaybackParams) {
+            player.setPlaybackSpeed(params.speed)
+        }
+
+        // positions in recordings are reported on the wall-clock scale the TV app expects
+        private var startedAt = 0L
+        private fun startOffset() = startedAt
+
+        override fun onTimeShiftGetStartPosition(): Long =
+            if (recorded) startedAt else TvInputManager.TIME_SHIFT_INVALID_TIME
+
+        override fun onTimeShiftGetCurrentPosition(): Long =
+            if (recorded) startedAt + player.currentPosition else TvInputManager.TIME_SHIFT_INVALID_TIME
+
+        // ---- player events
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_READY && recorded && startedAt == 0L) startedAt = System.currentTimeMillis()
+            if (state == Player.STATE_ENDED && !recorded) current?.let { main.postDelayed({ start(it) }, 500) }
+        }
+
+        override fun onRenderedFirstFrame() {
+            retries = 0
+            notifyVideoAvailable()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Log.w(TAG, "player error: ${error.errorCodeName} ${error.message}")
+            val uri = current
+            if (!recorded && uri != null && retries < 5) {
+                retries++
+                notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING)
+                main.postDelayed({ if (current == uri) start(uri) }, 1500L * retries)
+            } else {
+                notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)
+            }
+        }
+
+        override fun onIsLoadingChanged(isLoading: Boolean) {}
+
+        override fun onCues(cueGroup: CueGroup) {
+            subtitles?.setCues(cueGroup.cues)
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            val list = ArrayList<TvTrackInfo>()
+            var audioSel: String? = null
+            var videoSel: String? = null
+            var textSel: String? = null
+            tracks.groups.forEachIndexed { gi, g ->
+                for (ti in 0 until g.length) {
+                    val f = g.getTrackFormat(ti)
+                    val id = "$gi:$ti"
+                    val type = when (g.type) {
+                        C.TRACK_TYPE_AUDIO -> TvTrackInfo.TYPE_AUDIO
+                        C.TRACK_TYPE_VIDEO -> TvTrackInfo.TYPE_VIDEO
+                        C.TRACK_TYPE_TEXT -> TvTrackInfo.TYPE_SUBTITLE
+                        else -> continue
+                    }
+                    val b = TvTrackInfo.Builder(type, id)
+                    f.language?.let { b.setLanguage(it) }
+                    if (type == TvTrackInfo.TYPE_AUDIO) {
+                        if (f.channelCount > 0) b.setAudioChannelCount(f.channelCount)
+                        if (f.sampleRate > 0) b.setAudioSampleRate(f.sampleRate)
+                        b.setDescription(listOfNotNull(f.label, codecName(f.sampleMimeType)).joinToString(" "))
+                    }
+                    if (type == TvTrackInfo.TYPE_VIDEO) {
+                        if (f.width > 0) b.setVideoWidth(f.width)
+                        if (f.height > 0) b.setVideoHeight(f.height)
+                        if (f.frameRate > 0) b.setVideoFrameRate(f.frameRate)
+                    }
+                    list.add(b.build())
+                    if (g.isTrackSelected(ti)) when (type) {
+                        TvTrackInfo.TYPE_AUDIO -> audioSel = id
+                        TvTrackInfo.TYPE_VIDEO -> videoSel = id
+                        TvTrackInfo.TYPE_SUBTITLE -> textSel = id
+                    }
+                }
+            }
+            notifyTracksChanged(list)
+            notifyTrackSelected(TvTrackInfo.TYPE_AUDIO, audioSel)
+            notifyTrackSelected(TvTrackInfo.TYPE_VIDEO, videoSel)
+            notifyTrackSelected(TvTrackInfo.TYPE_SUBTITLE, textSel)
+        }
+
+        private fun codecName(mime: String?) = when (mime) {
+            MimeTypes.AUDIO_AC3 -> "AC-3"
+            MimeTypes.AUDIO_E_AC3 -> "E-AC-3"
+            MimeTypes.AUDIO_AAC -> "AAC"
+            MimeTypes.AUDIO_MPEG_L2, MimeTypes.AUDIO_MPEG -> "MPEG"
+            else -> null
+        }
+
+        override fun onSelectTrack(type: Int, trackId: String?): Boolean {
+            val ctype = when (type) {
+                TvTrackInfo.TYPE_AUDIO -> C.TRACK_TYPE_AUDIO
+                TvTrackInfo.TYPE_VIDEO -> C.TRACK_TYPE_VIDEO
+                TvTrackInfo.TYPE_SUBTITLE -> C.TRACK_TYPE_TEXT
+                else -> return false
+            }
+            val params = player.trackSelectionParameters.buildUpon()
+            if (trackId == null) {
+                params.setTrackTypeDisabled(ctype, true)
+            } else {
+                val (gi, ti) = trackId.split(':').map { it.toInt() }
+                val group = player.currentTracks.groups.getOrNull(gi) ?: return false
+                params.setTrackTypeDisabled(ctype, false)
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, ti))
+            }
+            player.trackSelectionParameters = params.build()
+            notifyTrackSelected(type, trackId)
+            return true
+        }
+
+        override fun onUnblockContent(unblockedRating: TvContentRating?) {}
+
+        companion object {
+            private const val TAG = "SimplyTvSession"
+        }
+    }
+
+    // ------------------------------------------------------------------ recording
+
+    /**
+     * Recording requested by the TV app: the server records (simply-dvb's DVR); when it is
+     * done the programme is added to the TV's recordings list.
+     */
+    private class DvrSession(private val ctx: Context) : RecordingSession(ctx) {
+        private val io = Executors.newSingleThreadExecutor()
+        private var channelUri: Uri? = null
+        private var dvrId: Long? = null
+        private var server: ServerConfig? = null
+
+        override fun onTune(channelUri: Uri) {
+            this.channelUri = channelUri
+            notifyTuned(channelUri)
+        }
+
+        override fun onStartRecording(programUri: Uri?) {
+            val ch = channelUri ?: return notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+            io.execute {
+                try {
+                    val (srv, serviceId) = channelOf(ctx, ch)
+                    server = srv
+                    var eventId: Long? = null
+                    var title = ctx.getString(R.string.recording_default_title)
+                    var stop = System.currentTimeMillis() / 1000 + 4 * 3600
+                    if (programUri != null) {
+                        ctx.contentResolver.query(
+                            programUri,
+                            arrayOf(
+                                TvContract.Programs.COLUMN_INTERNAL_PROVIDER_DATA,
+                                TvContract.Programs.COLUMN_TITLE,
+                                TvContract.Programs.COLUMN_END_TIME_UTC_MILLIS,
+                            ),
+                            null, null, null,
+                        )?.use { c ->
+                            if (c.moveToFirst()) {
+                                eventId = c.getBlob(0)?.let { String(it).substringAfterLast(':').toLongOrNull() }
+                                title = c.getString(1) ?: title
+                                stop = c.getLong(2) / 1000
+                            }
+                        }
+                    }
+                    val req = HtsMsg.method("addDvrEntry")
+                    if (eventId != null) {
+                        req["eventId"] = eventId!!
+                    } else {
+                        req["channelId"] = serviceId
+                        req["start"] = System.currentTimeMillis() / 1000
+                        req["stop"] = stop
+                        req["title"] = title
+                    }
+                    val r = Server.session(ctx, srv) { it.request(req) }
+                    dvrId = r.long("id")
+                    if (r.int("success") != 1 || dvrId == null) throw IllegalStateException(r.str("error") ?: "rejected")
+                    Log.i(TAG, "server recording $dvrId started: $title")
+                } catch (e: Exception) {
+                    Log.w(TAG, "recording failed: ${e.message}")
+                    notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+                }
+            }
+        }
+
+        override fun onStopRecording() {
+            val id = dvrId ?: return notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+            val srv = server ?: return notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+            io.execute {
+                try {
+                    Server.session(ctx, srv) { it.request(HtsMsg.method("stopDvrEntry").put("id", id)) }
+                    // the finished recording shows up after the next sync; refresh now
+                    EpgSync.run(ctx)
+                    val uri = ctx.contentResolver.query(
+                        TvContract.RecordedPrograms.CONTENT_URI,
+                        arrayOf(TvContract.RecordedPrograms._ID),
+                        "${TvContract.RecordedPrograms.COLUMN_RECORDING_DATA_URI}=?",
+                        arrayOf(EpgSync.recordingUri(srv.id, id)), null,
+                    )?.use { c -> if (c.moveToFirst()) TvContract.buildRecordedProgramUri(c.getLong(0)) else null }
+                    if (uri != null) notifyRecordingStopped(uri) else notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+                } catch (e: Exception) {
+                    Log.w(TAG, "stopping the recording failed: ${e.message}")
+                    notifyError(TvInputManager.RECORDING_ERROR_UNKNOWN)
+                }
+            }
+        }
+
+        override fun onRelease() {
+            io.shutdown()
+        }
+
+        companion object {
+            private const val TAG = "SimplyTvDvr"
+        }
+    }
+}
