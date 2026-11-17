@@ -67,6 +67,29 @@ class LiveActivity : Activity() {
     private lateinit var spark: SparkView
     private lateinit var cpuSpark: SparkView
     private lateinit var rateSpark: SparkView
+
+    /** Server statistics history already shown (unix s), 0: ask for the last minutes. */
+    private var histSince = 0L
+    /** Tuner + multiplex the signal chart belongs to; another one starts a fresh chart. */
+    private var histKey: String? = null
+    /** Received bitrate, measured here every 2 s while playing (no network). */
+    private var rateLast: Float? = null
+    private var rateBytes = -1L
+    private var rateAt = 0L
+    private val rateTick = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val b = meter.total()
+            if (rateBytes >= 0 && now > rateAt) {
+                val v = ((b - rateBytes) * 8000.0 / (now - rateAt)).toFloat()
+                rateLast = v
+                rateSpark.add(now / 1000, v)
+            }
+            rateBytes = b
+            rateAt = now
+            main.postDelayed(this, 2000)
+        }
+    }
     private val meter = ByteMeter()
     private var channels: List<HChannel> = emptyList()
     private var events: Map<Long, List<HEvent>> = emptyMap()
@@ -506,7 +529,7 @@ class LiveActivity : Activity() {
     private fun showCard(seconds: Int = 8) {
         cardUntil = System.currentTimeMillis() + seconds * 1000L
         if (card.visibility != View.VISIBLE) {
-            spark.clear()
+            // charts keep their data; the next poll adds what the server saw meanwhile
             findViewById<TextView>(R.id.t_name).text = getString(R.string.loading)
             findViewById<TextView>(R.id.t_stream).text = ""
             card.visibility = View.VISIBLE
@@ -530,17 +553,72 @@ class LiveActivity : Activity() {
         }
         io.execute {
             val t = try {
-                Server.getJson(this, "/api/status/inputs?channel=${ch.id}").optJSONArray("entries")?.optJSONObject(0)
+                val since = if (histSince > 0) histSince else System.currentTimeMillis() / 1000 - 300
+                Server.getJson(this, "/api/status/inputs?channel=${ch.id}&since=$since").optJSONArray("entries")?.optJSONObject(0)
             } catch (_: Exception) {
                 null
             }
             main.post {
-                val rate = meter.rate()
-                if (t != null) renderCard(t, rate) else renderRate(rate, null)
+                val rate = rateLast?.toDouble()
+                if (t != null) {
+                    addHistory(t)
+                    renderCard(t, rate)
+                } else {
+                    renderRate(rate, null)
+                }
                 renderVideo()
                 main.postDelayed({ pollCard() }, 1000)
             }
         }
+    }
+
+    /**
+     * Adds the server's statistics samples (every 2 s, kept 15 min) to the charts: signal /
+     * SNR and server CPU show the last minutes as soon as the card opens.
+     */
+    private fun addHistory(t: JSONObject) {
+        val key = t.optString("input") + "|" + t.optString("stream")
+        if (key != histKey) {
+            if (histKey != null) {
+                // another tuner or multiplex: its own history, from the start
+                spark.clear()
+                histKey = key
+                histSince = 0
+                return
+            }
+            histKey = key
+        }
+        if (!t.has("history")) {
+            // server older than 0.1.18: no history, chart the live values
+            val now = System.currentTimeMillis() / 1000
+            spark.add(now, num(t, "snr_db")?.toFloat(), num(t, "strength_pct")?.toFloat())
+            cpuSpark.add(now, num(t, "server_cpu")?.toFloat(), num(t, "server_proc_cpu")?.toFloat())
+            return
+        }
+        var newest = histSince
+        t.optJSONArray("history")?.let { h ->
+            for (i in 0 until h.length()) {
+                val r = h.optJSONArray(i) ?: continue
+                val ts = r.optLong(0)
+                val sig = if (r.isNull(1)) null else r.optDouble(1).toFloat()
+                val snr = if (r.isNull(2)) null else r.optDouble(2).toFloat()
+                spark.add(ts, snr, sig)
+                newest = maxOf(newest, ts)
+            }
+        }
+        t.optJSONArray("host_history")?.let { h ->
+            for (i in 0 until h.length()) {
+                val r = h.optJSONArray(i) ?: continue
+                val ts = r.optLong(0)
+                cpuSpark.add(
+                    ts,
+                    if (r.isNull(1)) null else r.optDouble(1).toFloat(),
+                    if (r.isNull(2)) null else r.optDouble(2).toFloat(),
+                )
+                newest = maxOf(newest, ts)
+            }
+        }
+        histSince = newest
     }
 
     private fun num(o: JSONObject, k: String): Double? = if (o.isNull(k) || !o.has(k)) null else o.optDouble(k).takeIf { !it.isNaN() }
@@ -579,7 +657,6 @@ class LiveActivity : Activity() {
     }
 
     private fun renderRate(rate: Double?, mux: Long?) {
-        if (rate != null) rateSpark.push(rate.toFloat())
         findViewById<TextView>(R.id.t_rate).text = rate?.let { mbit(it) } ?: "–"
         findViewById<TextView>(R.id.t_rate_sub).text = mux?.takeIf { it > 0 }?.let { "MUX " + mbit(it.toDouble()) } ?: ""
     }
@@ -596,12 +673,10 @@ class LiveActivity : Activity() {
         findViewById<TextView>(R.id.t_stream).text = t.optString("stream")
         findViewById<TextView>(R.id.t_signal).text =
             (sig?.let { "%.0f%%".format(Locale.ROOT, it) } ?: "–") + " " + (snr?.let { "%.0fdB".format(Locale.ROOT, it) } ?: "")
-        spark.add(snr?.toFloat(), sig?.toFloat())
         // server load
         val cpu = num(t, "server_cpu")
         val proc = num(t, "server_proc_cpu")
         val temp = num(t, "server_temp")
-        cpuSpark.push(cpu?.toFloat(), proc?.toFloat())
         findViewById<TextView>(R.id.t_cpu).text = cpu?.let { "%.0f%%".format(Locale.ROOT, it) } ?: "–"
         findViewById<TextView>(R.id.t_cpu_sub).text = listOfNotNull(
             proc?.let { "dvb %.1f%%".format(Locale.ROOT, it) },
@@ -838,8 +913,16 @@ class LiveActivity : Activity() {
         return true
     }
 
+    override fun onStart() {
+        super.onStart()
+        rateBytes = -1
+        main.removeCallbacks(rateTick)
+        main.post(rateTick)
+    }
+
     override fun onStop() {
         super.onStop()
+        main.removeCallbacks(rateTick)
         player.stop()
     }
 
