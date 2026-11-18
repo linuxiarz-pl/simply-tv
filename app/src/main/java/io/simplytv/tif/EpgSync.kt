@@ -140,14 +140,24 @@ object EpgSync {
         var events = 0
         var recordings = 0
         val fresh = HashMap<String, Snapshot>()
+        val per = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE).edit()
         for (srv in enabled) {
             try {
-                fresh[srv.id] = fetch(ctx, server = srv)
+                val snap = fetch(ctx, server = srv)
+                fresh[srv.id] = snap
+                // per server, for the start screen's server list
+                per.putLong("last_${srv.id}", System.currentTimeMillis())
+                    .putInt("channels_${srv.id}", snap.channels.size)
+                    .putInt("events_${srv.id}", snap.events.size)
+                    .putInt("recordings_${srv.id}", snap.dvr.size)
+                    .remove("error_${srv.id}")
             } catch (e: Exception) {
                 errors.add("${srv.label}: ${e.message}")
+                per.putString("error_${srv.id}", e.message ?: e.toString())
                 Log.w(TAG, "sync of ${srv.label} failed: ${e.message}")
             }
         }
+        per.apply()
         // channels of servers that are off or removed (and rows from old versions without a key)
         val existing = channelRows(ctx)
         for ((k, row) in existing) {
@@ -229,7 +239,7 @@ object EpgSync {
             val row = result[ch.id] ?: continue
             val url = Server.iconUrl(ctx, ch.icon, srv) ?: continue
             try {
-                downloadLogo(ctx, url, TvContract.buildChannelLogoUri(row))
+                downloadLogo(ctx, url, TvContract.buildChannelLogoUri(row), srv)
             } catch (e: Exception) {
                 Log.w(TAG, "logo of ${ch.name} ($url): ${e.message}")
             }
@@ -241,8 +251,8 @@ object EpgSync {
      * The TV app shows channel logos only as bitmaps the TV can decode: the logo is decoded
      * here (SVG and broken files are skipped), scaled down and stored as PNG.
      */
-    private fun downloadLogo(ctx: Context, url: String, target: Uri) {
-        val bytes = Server.download(url) ?: throw IllegalStateException("download failed")
+    private fun downloadLogo(ctx: Context, url: String, target: Uri, srv: io.simplytv.ServerConfig) {
+        val bytes = Server.download(url, auth = srv) ?: throw IllegalStateException("download failed")
         var bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?: throw IllegalStateException("not a bitmap (SVG?)")
         val max = 512

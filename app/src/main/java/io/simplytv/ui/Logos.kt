@@ -18,7 +18,8 @@ object Logos {
     private val main = Handler(Looper.getMainLooper())
 
     fun load(ctx: Context, icon: String, view: ImageView) {
-        val url = Server.iconUrl(ctx, icon)
+        val srv = io.simplytv.ServerConfig.load(ctx)
+        val url = Server.iconUrl(ctx, icon, srv)
         view.tag = url
         if (url == null) {
             view.setImageDrawable(null)
@@ -32,7 +33,7 @@ object Logos {
         if (synchronized(missing) { url in missing }) return
         pool.execute {
             val bmp = try {
-                Server.download(url)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                Server.download(url, auth = srv)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             } catch (_: Exception) {
                 null
             }

@@ -54,7 +54,7 @@ import java.util.concurrent.Executors
  * the highlighted channel, OK on a programme = record / watch), INFO / left = OSD, RED / REC =
  * record, GREEN = audio track, YELLOW = subtitles, BLUE = tuner card, LAST = previous channel.
  */
-class LiveActivity : Activity() {
+class LiveActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(2)
     private lateinit var player: ExoPlayer
@@ -140,7 +140,7 @@ class LiveActivity : Activity() {
         card = findViewById(R.id.tuner_card)
         spark = findViewById(R.id.t_spark)
         cpuSpark = findViewById<SparkView>(R.id.t_cpu_spark).apply {
-            setup(Triple("#f69b74", 100f, true), Triple("#e8ece9", 100f, false))
+            setup(Triple(Look.hex(Look.color(this@LiveActivity)), 100f, true), Triple("#e8ece9", 100f, false))
         }
         rateSpark = findViewById<SparkView>(R.id.t_rate_spark).apply {
             setup(Triple("#7aa7ff", 0f, true))
@@ -512,7 +512,7 @@ class LiveActivity : Activity() {
             if (sig != null || snr != null) {
                 val good = (snr ?: 99.0) >= 20 && (sig ?: 100.0) >= 50
                 val weak = (snr ?: 99.0) < 15 || (sig ?: 100.0) < 30
-                val color = getColor(if (weak) R.color.red else if (good) R.color.green else R.color.accent)
+                val color = if (weak) getColor(R.color.red) else if (good) getColor(R.color.green) else Look.color(this)
                 val txt = listOfNotNull(
                     sig?.let { getString(R.string.osd_signal) + " %.0f%%".format(Locale.ROOT, it) },
                     snr?.let { "SNR %.0f dB".format(Locale.ROOT, it) },

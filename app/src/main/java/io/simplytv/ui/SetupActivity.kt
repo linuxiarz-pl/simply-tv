@@ -29,7 +29,7 @@ import kotlin.concurrent.thread
  * Server settings. Also the "setup" screen the TV app opens when the simply-tv source is
  * added: it connects, loads channels and the guide and returns RESULT_OK.
  */
-class SetupActivity : Activity() {
+class SetupActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var pairing = 0
     /** Server being edited ("" = a new one, gets its id on the first save). */
@@ -194,7 +194,8 @@ class SetupActivity : Activity() {
                         host = form.host,
                         htspPort = if (r.isNull("htsp_port")) form.htspPort else r.optInt("htsp_port", form.htspPort),
                         httpPort = r.optInt("http_port", form.httpPort),
-                        username = "simply-tv",
+                        // pairing hands over an access token: no login needed with it
+                        username = "",
                         password = r.getString("token"),
                     )
                     val saved = ServerConfig.save(this, cfg.copy(name = cfg.name.ifEmpty { cfg.host }))

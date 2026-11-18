@@ -179,7 +179,7 @@ object Server {
      * https, which HttpURLConnection refuses to do – because the server redirects to the
      * original address of logos that point to other websites.
      */
-    fun download(url: String, maxBytes: Int = 3_000_000): ByteArray? {
+    fun download(url: String, maxBytes: Int = 3_000_000, auth: ServerConfig? = null): ByteArray? {
         var u = java.net.URL(url)
         for (hop in 0 until 5) {
             val c = u.openConnection() as java.net.HttpURLConnection
@@ -187,6 +187,12 @@ object Server {
             c.connectTimeout = 5000
             c.readTimeout = 10000
             c.setRequestProperty("User-Agent", "simply-tv (Android TV)")
+            // a TV user (login + password) signs in with a header – its password is never put
+            // in a URL; only to the server itself, not to sites a logo redirects to
+            if (auth != null && auth.username.isNotBlank() && auth.password.isNotEmpty() && u.host.equals(auth.host, true)) {
+                val b = android.util.Base64.encodeToString("${auth.username.trim()}:${auth.password}".toByteArray(), android.util.Base64.NO_WRAP)
+                c.setRequestProperty("Authorization", "Basic $b")
+            }
             try {
                 val code = c.responseCode
                 if (code in 300..399) {
@@ -217,7 +223,8 @@ object Server {
         if (icon.isBlank()) return null
         if (icon.startsWith("http://") || icon.startsWith("https://")) return icon
         val sep = if (icon.startsWith("/")) "" else "/"
-        val auth = if (c.password.isNotEmpty()) "?ticket=" + Uri.encode(c.password) else ""
+        // a token goes in the URL (as with tvheadend); a TV user signs in with a header instead
+        val auth = if (c.password.isNotEmpty() && c.username.isBlank()) "?ticket=" + Uri.encode(c.password) else ""
         return c.httpBase + sep + icon + auth
     }
 }

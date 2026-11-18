@@ -9,12 +9,12 @@
     <string name="setup_title">Połącz z simply-dvb</string>
     <string name="setup_hint">Podaj adres serwera simply-dvb (tvheadend też działa). Kanały, logotypy i program TV pojawią się jako źródło we wbudowanej aplikacji TV telewizora.
 
-Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod telefonem i zatwierdź w panelu, token ustawi się sam. W sieci lokalnej możesz też połączyć się bez logowania.</string>
+Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod telefonem i zatwierdź w panelu, token ustawi się sam. Możesz też wpisać sam token albo login i hasło użytkownika TV (panel: Dostęp › Użytkownicy TV), jak w tvheadend. W sieci lokalnej możesz też połączyć się bez logowania.</string>
     <string name="server_address">Adres serwera (IP lub nazwa hosta)</string>
     <string name="htsp_port">Port HTSP</string>
     <string name="http_port">Port HTTP (strumienie)</string>
-    <string name="username">Nazwa użytkownika</string>
-    <string name="password_token">Hasło / token dostępu</string>
+    <string name="username">Login (pusty przy tokenie)</string>
+    <string name="password_token">Hasło lub token</string>
     <string name="optional">opcjonalnie</string>
     <string name="connect_and_sync">Połącz i wczytaj kanały</string>
     <string name="connecting">Łączenie…</string>
@@ -153,7 +153,27 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="sub_guide">siatka programu</string>
     <string name="sub_recordings">zapisane: %1$d</string>
     <string name="sub_tv_app">kanały we wbudowanej aplikacji TV</string>
-    <string name="sub_settings">OSD, uruchamianie, obraz</string>
+    <string name="sub_settings">OSD, serwery, uruchamianie</string>
     <string name="sub_no_server">brak serwera</string>
     <string name="status_compact">kanały: %1$d · audycje: %2$d · nagrania: %3$d · odświeżono %4$s</string>
+    <string name="server_offline">niedostępny: %1$s</string>
+    <string name="server_not_synced">nie zasila aplikacji TV</string>
+    <string name="set_sec_look">Wygląd</string>
+    <string name="set_accent">Kolor akcentu</string>
+    <string name="set_accent_desc">Kolor ramki zaznaczenia, przycisków i wyróżnień. Naciśnij OK, aby przełączyć na kolejny – ekran zmienia się od razu.</string>
+    <string name="set_scale">Rozmiar interfejsu</string>
+    <string name="set_scale_desc">Skaluje ekrany aplikacji, nakładki odtwarzacza i przewodnik (70–110 %). Mniejszy rozmiar mieści więcej na ekranie. Obraz nie zmienia się.</string>
+    <string name="accent_coral">Koralowy</string>
+    <string name="accent_gold">Złoty</string>
+    <string name="accent_green">Zielony</string>
+    <string name="accent_teal">Morski</string>
+    <string name="accent_blue">Niebieski</string>
+    <string name="accent_violet">Fioletowy</string>
+    <string name="accent_pink">Różowy</string>
+    <string name="accent_silver">Srebrny</string>
+    <string name="set_lang">Język</string>
+    <string name="set_lang_desc">Język ekranów aplikacji. „Systemowy” bierze język telewizora (angielski, gdy nie jest to polski ani angielski).</string>
+    <string name="lang_system">Systemowy</string>
+    <string name="lang_pl">Polski</string>
+    <string name="lang_en">English</string>
 </resources>

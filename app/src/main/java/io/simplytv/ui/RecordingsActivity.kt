@@ -22,7 +22,7 @@ import java.util.Date
 import kotlin.concurrent.thread
 
 /** Recordings on the server: play, cancel scheduled ones, delete finished ones. */
-class RecordingsActivity : Activity() {
+class RecordingsActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var adapter: RowAdapter
 

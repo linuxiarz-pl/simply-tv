@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
 import android.view.View
+import android.view.LayoutInflater
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -28,7 +30,7 @@ import kotlin.concurrent.thread
  * Start screen: the player first (focused, OK opens it on the last channel, with what is on
  * there right now from the server), shortcuts, the server's state and the remote's keys.
  */
-class MainActivity : Activity() {
+class MainActivity : LookActivity() {
     private var askedSetup = false
     private val main = Handler(Looper.getMainLooper())
     private val time = DateFormat.getTimeInstance(DateFormat.SHORT)
@@ -42,6 +44,11 @@ class MainActivity : Activity() {
     private var fetchedAt = 0L
     private var fetching = false
 
+    /** Server id → reachable (missing: not checked yet), and its version or error. */
+    private val online = HashMap<String, Boolean>()
+    private val onlineInfo = HashMap<String, String>()
+    private var checkedAt = 0L
+
     private val tick = object : Runnable {
         override fun run() {
             showClock()
@@ -53,6 +60,8 @@ class MainActivity : Activity() {
             } else {
                 showNowOn()
             }
+            // is each server there? every minute while this screen is open
+            if (System.currentTimeMillis() - checkedAt > 60_000) checkServers()
             main.postDelayed(this, 15_000)
         }
     }
@@ -64,7 +73,6 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         findViewById<View>(R.id.recordings).setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
         findViewById<View>(R.id.watch).setOnClickListener { openTvApp() }
-        findViewById<View>(R.id.servers).setOnClickListener { startActivity(Intent(this, ServersActivity::class.java)) }
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<View>(R.id.sync).setOnClickListener {
             SyncWorker.now(this)
@@ -84,6 +92,7 @@ class MainActivity : Activity() {
         showServer()
         // back from the player or another server: what is on may have changed
         fetchedAt = 0
+        checkedAt = 0
         main.removeCallbacks(tick)
         main.post(tick)
     }
@@ -195,41 +204,101 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ server state, tiles
 
     private fun showServer() {
-        val c = ServerConfig.load(this)
-        val all = ServerConfig.all(this)
         val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
-        val last = p.getLong("last", 0)
-        val err = p.getString("error", null)
-        findViewById<TextView>(R.id.server).text = if (c.configured) {
-            listOf(c.label, c.host, "HTSP ${c.htspPort}").distinct().joinToString("  ·  ") +
-                if (all.size > 1) "   (+${all.size - 1})" else ""
-        } else {
-            getString(R.string.not_configured)
-        }
-        val status = StringBuilder(
-            if (last == 0L) getString(R.string.status_never)
-            else getString(
-                R.string.status_compact,
-                p.getInt("channels", 0), p.getInt("events", 0), p.getInt("recordings", 0),
-                DateUtils.getRelativeTimeSpanString(last),
-            ),
-        )
-        if (err != null) status.append("  ·  ").append(getString(R.string.status_error, err))
-        findViewById<TextView>(R.id.status).text = status
-        val color = when {
-            !c.configured -> R.color.muted
-            err != null -> R.color.red
-            last == 0L -> R.color.muted
-            else -> R.color.green
-        }
-        findViewById<View>(R.id.m_dot).backgroundTintList = ColorStateList.valueOf(getColor(color))
-
         findViewById<TextView>(R.id.guide_sub).text = getString(R.string.sub_guide)
         findViewById<TextView>(R.id.recordings_sub).text = getString(R.string.sub_recordings, p.getInt("recordings", 0))
         findViewById<TextView>(R.id.watch_sub).text = getString(R.string.sub_tv_app)
-        findViewById<TextView>(R.id.servers_sub).text =
-            if (all.isEmpty()) getString(R.string.sub_no_server) else c.label + if (all.size > 1) "  +${all.size - 1}" else ""
         findViewById<TextView>(R.id.settings_sub).text = getString(R.string.sub_settings)
+        renderServers(ServerConfig.all(this))
+    }
+
+    /** One row per server: dot (green answers, red unreachable), name · address, synced data. */
+    private fun renderServers(all: List<ServerConfig>) {
+        val box = findViewById<LinearLayout>(R.id.server_list)
+        val focusedId = box.findFocus()?.tag as? String
+        box.removeAllViews()
+        val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
+        val active = ServerConfig.activeId(this)
+        if (all.isEmpty()) {
+            val v = LayoutInflater.from(this).inflate(R.layout.server_row, box, false)
+            v.findViewById<TextView>(R.id.r_name).text = getString(R.string.not_configured)
+            v.findViewById<TextView>(R.id.r_line).text = getString(R.string.add_server)
+            v.setOnClickListener { startActivity(Intent(this, SetupActivity::class.java)) }
+            box.addView(v)
+            return
+        }
+        for (c in all) {
+            val v = LayoutInflater.from(this).inflate(R.layout.server_row, box, false)
+            v.tag = c.id
+            v.findViewById<TextView>(R.id.r_name).text =
+                listOf(c.label, c.host, "HTSP ${c.htspPort}").distinct().joinToString("  ·  ")
+            val last = p.getLong("last_${c.id}", 0)
+            val err = p.getString("error_${c.id}", null)
+            val state = online[c.id]
+            val line = StringBuilder()
+            when {
+                state == false -> line.append(getString(R.string.server_offline, onlineInfo[c.id] ?: ""))
+                !c.tvInput && last == 0L -> line.append(getString(R.string.server_not_synced))
+                last == 0L -> line.append(getString(R.string.status_never))
+                else -> line.append(
+                    getString(
+                        R.string.status_compact,
+                        p.getInt("channels_${c.id}", 0), p.getInt("events_${c.id}", 0), p.getInt("recordings_${c.id}", 0),
+                        DateUtils.getRelativeTimeSpanString(last),
+                    ),
+                )
+            }
+            if (state != false && err != null) line.append("  ·  ").append(getString(R.string.status_error, err))
+            if (state == true) onlineInfo[c.id]?.takeIf { it.isNotEmpty() }?.let { line.append("  ·  ").append(it) }
+            v.findViewById<TextView>(R.id.r_line).text = line
+            val color = when (state) {
+                true -> R.color.green
+                false -> R.color.red
+                null -> R.color.muted
+            }
+            v.findViewById<View>(R.id.r_dot).backgroundTintList = ColorStateList.valueOf(getColor(color))
+            v.findViewById<View>(R.id.r_active).visibility = if (c.id == active) View.VISIBLE else View.GONE
+            // OK: this server for the player, guide and recordings
+            v.setOnClickListener {
+                if (c.id != ServerConfig.activeId(this)) {
+                    ServerConfig.setActive(this, c.id)
+                    Toast.makeText(this, getString(R.string.server_switched, c.label), Toast.LENGTH_SHORT).show()
+                    nowOn = null
+                    channelLabel = null
+                    nowError = null
+                    fetchedAt = 0
+                    renderServers(ServerConfig.all(this))
+                    loadNowOn()
+                }
+            }
+            box.addView(v)
+            if (c.id == focusedId) v.requestFocus()
+        }
+    }
+
+    /** Asks every server whether it is there (tvheadend-compatible /api/serverinfo). */
+    private fun checkServers() {
+        checkedAt = System.currentTimeMillis()
+        for (c in ServerConfig.all(this).filter { it.configured }) {
+            thread(name = "ping-${c.id}") {
+                var ok: Boolean
+                var info: String
+                try {
+                    val j = Server.getJson(this, "/api/serverinfo", c)
+                    ok = true
+                    val sw = j.optString("sw_version")
+                    info = sw.substringAfter("simply-dvb-", "").let { if (it.isNotEmpty()) "simply-dvb $it" else sw }
+                } catch (e: Exception) {
+                    ok = false
+                    info = e.message ?: e.toString()
+                }
+                main.post {
+                    online[c.id] = ok
+                    onlineInfo[c.id] = info
+                    if (!isFinishing) renderServers(ServerConfig.all(this))
+                }
+            }
+        }
     }
 
     /** Opens the TV's own live-TV app on the first simply-tv channel. */

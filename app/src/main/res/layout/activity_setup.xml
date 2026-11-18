@@ -33,7 +33,7 @@
 
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="28dp" android:orientation="vertical">
                     <TextView style="@style/Muted" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pair_code_label" />
-                    <TextView android:id="@+id/pair_code" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:letterSpacing="0.2" android:textColor="@color/accent" android:textSize="44sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/pair_code" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:letterSpacing="0.2" android:textColor="?attr/accent" android:textSize="44sp" android:textStyle="bold" />
                     <TextView android:id="@+id/pair_url" style="@style/Muted" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:maxWidth="360dp" android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>

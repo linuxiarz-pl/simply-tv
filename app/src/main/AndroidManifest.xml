@@ -47,7 +47,7 @@
             android:name=".ui.LiveActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+            android:theme="@style/AppTheme.Live" />
         <!-- second home-screen tile: straight into the own player -->
         <activity-alias
             android:name=".LiveTv"

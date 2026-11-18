@@ -10,12 +10,12 @@
     <string name="setup_title">Connect to simply-dvb</string>
     <string name="setup_hint">Enter the address of your simply-dvb server (tvheadend works too). Channels, logos and the programme guide appear as a source in the TV\'s own TV app.
 
-Easiest: enter just the address and choose “Pair with QR code” – scan it with your phone and confirm in the panel, the token is set up for you. In the local network you can also connect without a login.</string>
+Easiest: enter just the address and choose “Pair with QR code” – scan it with your phone and confirm in the panel, the token is set up for you. Or enter just a token, or the login and password of a TV user (panel: Access › TV users), like with tvheadend. In the local network you can also connect without a login.</string>
     <string name="server_address">Server address (IP or host name)</string>
     <string name="htsp_port">HTSP port</string>
     <string name="http_port">HTTP (stream) port</string>
-    <string name="username">User name</string>
-    <string name="password_token">Password / access token</string>
+    <string name="username">Login (empty with a token)</string>
+    <string name="password_token">Password or token</string>
     <string name="optional">optional</string>
     <string name="connect_and_sync">Connect and load channels</string>
     <string name="connecting">Connecting…</string>
@@ -154,7 +154,27 @@ Easiest: enter just the address and choose “Pair with QR code” – scan it w
     <string name="sub_guide">programme grid</string>
     <string name="sub_recordings">saved: %1$d</string>
     <string name="sub_tv_app">channels in the built-in TV app</string>
-    <string name="sub_settings">OSD, start-up, picture</string>
+    <string name="sub_settings">OSD, servers, start-up</string>
     <string name="sub_no_server">no server</string>
     <string name="status_compact">channels: %1$d · programmes: %2$d · recordings: %3$d · refreshed %4$s</string>
+    <string name="server_offline">unreachable: %1$s</string>
+    <string name="server_not_synced">not loaded into the TV app</string>
+    <string name="set_sec_look">Appearance</string>
+    <string name="set_accent">Accent colour</string>
+    <string name="set_accent_desc">Colour of the focus frame, buttons and highlights. Press OK to try the next one – the screen changes right away.</string>
+    <string name="set_scale">Interface size</string>
+    <string name="set_scale_desc">Scales the app\'s screens, the player overlays and the programme guide (70–110 %). A smaller size fits more on the screen. The picture itself is not affected.</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_silver">Silver</string>
+    <string name="set_lang">Language</string>
+    <string name="set_lang_desc">Language of the app\'s screens. “System” follows the TV\'s language (English when it is neither Polish nor English).</string>
+    <string name="lang_system">System</string>
+    <string name="lang_pl">Polski</string>
+    <string name="lang_en">English</string>
 </resources>

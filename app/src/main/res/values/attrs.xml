@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- accent colour scheme, chosen in Settings → Appearance (see ui/Look.kt) -->
+    <attr name="accent" format="color" />
+    <!-- dark tinted background of focused tiles and rows -->
+    <attr name="accentBg" format="color" />
+    <!-- translucent accent for focused / selected list items -->
+    <attr name="accentSoft" format="color" />
+    <attr name="accentFaint" format="color" />
+</resources>

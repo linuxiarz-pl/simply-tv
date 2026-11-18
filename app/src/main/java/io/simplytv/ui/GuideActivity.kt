@@ -23,7 +23,7 @@ import java.util.Date
 import kotlin.concurrent.thread
 
 /** Programme guide by channel with recording (scheduled on the server). */
-class GuideActivity : Activity() {
+class GuideActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var grid: EpgGridView
     private var channels: List<HChannel> = emptyList()

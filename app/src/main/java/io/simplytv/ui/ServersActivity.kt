@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
  * Server list: add/edit/remove servers, pick the active one (player, guide, recordings) and
  * choose which ones feed the TV's own TV app. Also the setup screen the TV app opens.
  */
-class ServersActivity : Activity() {
+class ServersActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var adapter: RowAdapter
     private var openedNew = false

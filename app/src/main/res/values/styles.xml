@@ -2,9 +2,21 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/accent</item>
+        <item name="accent">#f69b74</item>
+        <item name="accentBg">#1a1411</item>
+        <item name="accentSoft">#33f69b74</item>
+        <item name="accentFaint">#22f69b74</item>
+        <item name="android:colorAccent">#f69b74</item>
         <item name="android:colorPrimary">@color/bg</item>
         <item name="android:textColor">@color/text</item>
+    </style>
+    <!-- the player: full screen, same accent attributes -->
+    <style name="AppTheme.Live" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="accent">#f69b74</item>
+        <item name="accentBg">#1a1411</item>
+        <item name="accentSoft">#33f69b74</item>
+        <item name="accentFaint">#22f69b74</item>
+        <item name="android:colorAccent">#f69b74</item>
     </style>
     <style name="Title">
         <item name="android:textSize">30sp</item>
@@ -54,5 +66,63 @@
         <item name="android:textColor">@color/muted</item>
         <item name="android:layout_marginTop">14dp</item>
         <item name="android:layout_marginBottom">4dp</item>
+    </style>
+
+    <!-- accent colour schemes (ui/Look.kt), applied on top of the activity theme -->
+    <style name="Accent.Coral" parent="">
+        <item name="accent">#f69b74</item>
+        <item name="accentBg">#1a1411</item>
+        <item name="accentSoft">#33f69b74</item>
+        <item name="accentFaint">#22f69b74</item>
+        <item name="android:colorAccent">#f69b74</item>
+    </style>
+    <style name="Accent.Gold" parent="">
+        <item name="accent">#e7c45c</item>
+        <item name="accentBg">#19160b</item>
+        <item name="accentSoft">#33e7c45c</item>
+        <item name="accentFaint">#22e7c45c</item>
+        <item name="android:colorAccent">#e7c45c</item>
+    </style>
+    <style name="Accent.Green" parent="">
+        <item name="accent">#9ccf7e</item>
+        <item name="accentBg">#111a0d</item>
+        <item name="accentSoft">#339ccf7e</item>
+        <item name="accentFaint">#229ccf7e</item>
+        <item name="android:colorAccent">#9ccf7e</item>
+    </style>
+    <style name="Accent.Teal" parent="">
+        <item name="accent">#5ccac0</item>
+        <item name="accentBg">#0b1918</item>
+        <item name="accentSoft">#335ccac0</item>
+        <item name="accentFaint">#225ccac0</item>
+        <item name="android:colorAccent">#5ccac0</item>
+    </style>
+    <style name="Accent.Blue" parent="">
+        <item name="accent">#7aa7ff</item>
+        <item name="accentBg">#0e1424</item>
+        <item name="accentSoft">#337aa7ff</item>
+        <item name="accentFaint">#227aa7ff</item>
+        <item name="android:colorAccent">#7aa7ff</item>
+    </style>
+    <style name="Accent.Violet" parent="">
+        <item name="accent">#b39cff</item>
+        <item name="accentBg">#16122a</item>
+        <item name="accentSoft">#33b39cff</item>
+        <item name="accentFaint">#22b39cff</item>
+        <item name="android:colorAccent">#b39cff</item>
+    </style>
+    <style name="Accent.Pink" parent="">
+        <item name="accent">#f28cb5</item>
+        <item name="accentBg">#1e0f17</item>
+        <item name="accentSoft">#33f28cb5</item>
+        <item name="accentFaint">#22f28cb5</item>
+        <item name="android:colorAccent">#f28cb5</item>
+    </style>
+    <style name="Accent.Silver" parent="">
+        <item name="accent">#d5dad6</item>
+        <item name="accentBg">#161817</item>
+        <item name="accentSoft">#33d5dad6</item>
+        <item name="accentFaint">#22d5dad6</item>
+        <item name="android:colorAccent">#d5dad6</item>
     </style>
 </resources>

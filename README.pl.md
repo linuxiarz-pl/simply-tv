@@ -61,7 +61,7 @@ Od 0.9 identyfikator aplikacji to `io.simplytv`, więc Android instaluje ją jak
 
 ## Ekran startowy
 
-Najpierw odtwarzacz: *Oglądaj telewizję* ma fokus, więc OK otwiera go na ostatnim kanale. Pod tytułem widać ten kanał i to, co na nim teraz leci, z paskiem postępu – dane z serwera (`/api/epg/events/grid`), odświeżane po zakończeniu audycji. Niżej: Program TV, Nagrania, Aplikacja TV (wbudowana aplikacja telewizora z kanałami simply-tv), Serwery i Ustawienia; dalej stan aktywnego serwera z przyciskiem Synchronizuj, a na dole klawisze pilota w odtwarzaczu.
+Najpierw odtwarzacz: *Oglądaj telewizję* ma fokus, więc OK otwiera go na ostatnim kanale. Pod tytułem widać ten kanał i to, co na nim teraz leci, z paskiem postępu – dane z serwera (`/api/epg/events/grid`), odświeżane po zakończeniu audycji. Niżej: Program TV, Nagrania, Aplikacja TV (wbudowana aplikacja telewizora z kanałami simply-tv) i Ustawienia (tam jest zarządzanie serwerami). Dalej lista serwerów – zielona kropka: serwer odpowiada, czerwona: niedostępny (sprawdzane co minutę), z adresem, wersją i tym, co przyniosła ostatnia synchronizacja; OK na serwerze ustawia go jako aktywny, Synchronizuj odświeża wszystkie. Na dole klawisze pilota w odtwarzaczu.
 
 ## Informacje na ekranie (OSD)
 

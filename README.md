@@ -62,7 +62,7 @@ From 0.9 the app id is `io.simplytv`, so Android installs it as a new app next t
 
 ## Start screen
 
-The player comes first: *Watch TV* has the focus, so OK opens it on the last channel. Under the title the screen shows that channel and what is on it right now, with a progress bar – read from the server (`/api/epg/events/grid`), refreshed when the programme ends. Below: Programme guide, Recordings, TV app (the TV's built-in live-TV app with the simply-tv channels), Servers and Settings; then the active server's state with a Sync button; at the bottom the remote's keys in the player.
+The player comes first: *Watch TV* has the focus, so OK opens it on the last channel. Under the title the screen shows that channel and what is on it right now, with a progress bar – read from the server (`/api/epg/events/grid`), refreshed when the programme ends. Below: Programme guide, Recordings, TV app (the TV's built-in live-TV app with the simply-tv channels) and Settings (servers are managed there). Then the list of servers – green dot: the server answers, red: unreachable (checked every minute), with its address, version and what the last sync brought; OK on a server makes it the active one; Sync refreshes all. At the bottom the remote's keys in the player.
 
 ## On-screen display (OSD)
 

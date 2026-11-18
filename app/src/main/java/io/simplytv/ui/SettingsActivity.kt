@@ -19,7 +19,7 @@ import io.simplytv.ServerConfig
  * Settings: OSD, player, start-up and servers. Rows on the right; the left column explains
  * the highlighted row, so the list stays short enough for a TV screen.
  */
-class SettingsActivity : Activity() {
+class SettingsActivity : LookActivity() {
     /** Refreshes the value shown on each row (after changes, on return from other screens). */
     private val refreshers = ArrayList<() -> Unit>()
     private lateinit var rows: LinearLayout
@@ -49,6 +49,35 @@ class SettingsActivity : Activity() {
         toggle(R.drawable.ic_antenna, R.string.set_tuner_card, R.string.set_tuner_card_desc, "tuner_info", false)
         toggle(R.drawable.ic_tv, R.string.tunneling, R.string.set_tunneling_desc, "tunneling", true)
 
+        section(R.string.set_sec_look)
+        row(
+            R.drawable.ic_settings, getString(R.string.set_accent), getString(R.string.set_accent_desc),
+            value = { getString(Look.accent(this).name) to null },
+            swatch = true,
+        ) {
+            val i = Look.ACCENTS.indexOf(Look.accent(this))
+            Look.setAccent(this, Look.ACCENTS[(i + 1) % Look.ACCENTS.size])
+            rebuild()
+        }
+        row(
+            R.drawable.ic_tv, getString(R.string.set_scale), getString(R.string.set_scale_desc),
+            value = { "${Look.scale(this)} %" to null },
+        ) {
+            val s = Look.SCALES
+            val i = s.indexOf(Look.scale(this)).coerceAtLeast(0)
+            Look.setScale(this, s[(i + 1) % s.size])
+            rebuild()
+        }
+        row(
+            R.drawable.ic_info, getString(R.string.set_lang), getString(R.string.set_lang_desc),
+            value = { getString(Look.LANGUAGES.first { it.first == Look.language(this) }.second) to null },
+        ) {
+            val l = Look.LANGUAGES
+            val i = l.indexOfFirst { it.first == Look.language(this) }
+            Look.setLanguage(this, l[(i + 1) % l.size].first)
+            rebuild()
+        }
+
         section(R.string.set_sec_start)
         row(
             R.drawable.ic_play, getString(R.string.autostart), getString(R.string.set_autostart_desc),
@@ -76,8 +105,17 @@ class SettingsActivity : Activity() {
         }
         row(R.drawable.ic_info, getString(R.string.set_version), "simply-tv $version", value = { version to null }, click = null)
 
-        first?.requestFocus()
+        val focus = savedInstanceState?.getInt("focus", -1) ?: intent.getIntExtra("focus", -1)
+        (rows.getChildAt(focus)?.takeIf { it.isFocusable } ?: first)?.requestFocus()
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("focus", rows.indexOfChild(rows.findFocus()?.let { f -> generateSequence(f) { it.parent as? View }.firstOrNull { it.parent === rows } }))
+    }
+
+    /** Applies a new look right away; the focus stays on the changed row. */
+    private fun rebuild() = recreate()
 
     override fun onResume() {
         super.onResume()
@@ -106,7 +144,7 @@ class SettingsActivity : Activity() {
      * Adds a row. `value` returns the text on the right and whether it is a switch
      * (true / false: green / grey pill, null: plain value).
      */
-    private fun row(icon: Int, title: String, desc: String, value: () -> Pair<String, Boolean?>, click: (() -> Unit)?) {
+    private fun row(icon: Int, title: String, desc: String, value: () -> Pair<String, Boolean?>, swatch: Boolean = false, click: (() -> Unit)?) {
         val v = LayoutInflater.from(this).inflate(R.layout.setting_row, rows, false)
         v.findViewById<ImageView>(R.id.s_icon).setImageResource(icon)
         v.findViewById<TextView>(R.id.s_title).text = title
@@ -125,7 +163,10 @@ class SettingsActivity : Activity() {
                     valueView.setBackgroundResource(R.drawable.pill_off)
                     valueView.setTextColor(getColor(R.color.muted))
                 }
-                null -> {
+                null -> if (swatch) {
+                    valueView.setBackgroundResource(R.drawable.pill_active)
+                    valueView.setTextColor(Look.color(this))
+                } else {
                     valueView.background = null
                     valueView.setTextColor(getColor(R.color.muted))
                 }

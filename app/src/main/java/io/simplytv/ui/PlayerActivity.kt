@@ -20,7 +20,7 @@ import io.simplytv.player.Players
 import kotlin.concurrent.thread
 
 /** Plays a recording from the server (seeking with the remote's arrows). */
-class PlayerActivity : Activity() {
+class PlayerActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
 

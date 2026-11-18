@@ -49,7 +49,7 @@ class EpgGridView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) 
 
     private val cText = ctx.getColor(R.color.text)
     private val cMuted = ctx.getColor(R.color.muted)
-    private val cAccent = ctx.getColor(R.color.accent)
+    private val cAccent = Look.color(ctx)
     private val cRed = ctx.getColor(R.color.red)
     private val cLine = ctx.getColor(R.color.line)
 
