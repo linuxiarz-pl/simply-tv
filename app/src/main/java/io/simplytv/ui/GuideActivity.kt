@@ -91,15 +91,19 @@ class GuideActivity : LookActivity() {
             .setTitle(e.title)
             .setMessage(listOf(e.summary, e.description).filter { it.isNotEmpty() }.joinToString("\n\n").take(800))
             .setNegativeButton(R.string.close, null)
-        if (rec == null) {
-            b.setPositiveButton(R.string.record) { _, _ -> record(e) }
-        } else {
-            b.setPositiveButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
-        }
         val t = System.currentTimeMillis() / 1000
         val ch = channels.firstOrNull { it.id == e.channelId }
-        if (ch != null && e.start <= t && e.stop > t) b.setNeutralButton(R.string.watch) { _, _ -> watch(ch) }
-        b.show()
+        if (ch != null && e.start <= t && e.stop > t) {
+            // For a programme on air, OK should immediately select Watch.
+            b.setPositiveButton(R.string.watch) { _, _ -> watch(ch) }
+            if (rec == null) b.setNeutralButton(R.string.record) { _, _ -> record(e) }
+            else b.setNeutralButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
+        } else {
+            // For a future programme, OK should select Record (or Cancel recording).
+            if (rec == null) b.setPositiveButton(R.string.record) { _, _ -> record(e) }
+            else b.setPositiveButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
+        }
+        b.show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
     }
 
     private fun record(e: HEvent) {

@@ -778,13 +778,20 @@ class LiveActivity : LookActivity() {
             .setTitle(e.title)
             .setMessage(listOf(e.summary, e.description).filter { it.isNotEmpty() }.joinToString("\n\n").take(700))
             .setNegativeButton(R.string.close, null)
-        if (rec == null) b.setPositiveButton(R.string.record) { _, _ -> record(e) }
-        else b.setPositiveButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
-        if (e.start <= t && chIndex >= 0) b.setNeutralButton(R.string.watch) { _, _ ->
-            closePanels()
-            tune(chIndex)
+        if (e.start <= t && e.stop > t && chIndex >= 0) {
+            // For a programme on air, OK should immediately select Watch.
+            b.setPositiveButton(R.string.watch) { _, _ ->
+                closePanels()
+                tune(chIndex)
+            }
+            if (rec == null) b.setNeutralButton(R.string.record) { _, _ -> record(e) }
+            else b.setNeutralButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
+        } else {
+            // For a future programme, OK should select Record (or Cancel recording).
+            if (rec == null) b.setPositiveButton(R.string.record) { _, _ -> record(e) }
+            else b.setPositiveButton(R.string.cancel_recording) { _, _ -> cancel(rec) }
         }
-        b.show()
+        b.show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
     }
 
     private fun record(e: HEvent) {
