@@ -37,9 +37,11 @@ wtedy, gdy jest podpisana tym samym kluczem.
 1. TV: *Ustawienia → System → Informacje* – naciśnij 7× *Kompilacja* (tryb dewelopera).
 2. TV: *Ustawienia → System → Opcje programisty* – włącz *Debugowanie przez sieć* (*Debugowanie ADB*).
 3. Komputer (ta sama sieć):
+
    ```sh
    scripts/install-tv.sh <adres TV>      # np. 192.168.1.50
    ```
+
    Za pierwszym razem telewizor zapyta, czy zezwolić temu komputerowi – wybierz *Zawsze zezwalaj*
    i uruchom polecenie ponownie, jeśli się zatrzymało.
 
@@ -66,6 +68,10 @@ Najpierw odtwarzacz: *Oglądaj telewizję* ma fokus, więc OK otwiera go na osta
 ## Informacje na ekranie (OSD)
 
 Przy każdej zmianie kanału, a przyciskiem INFO lub strzałką w lewo w dowolnej chwili, odtwarzacz pokazuje na dole: numer, logo i nazwę kanału; małe znaczniki z obrazem (Full HD 1920×1080 50 fps), dźwiękiem (E-AC-3 5.1), sygnałem i SNR z serwera (zielony / pomarańczowy / czerwony) oraz przepływnością faktycznie odbieraną przez telewizor, a także REC, gdy kanał jest nagrywany; zegar i datę; co leci **teraz** z godzinami, paskiem postępu, pozostałymi minutami i krótkim opisem; oraz co było **wcześniej**, co będzie **następnie** i **później**. Ponowne INFO / strzałka w lewo albo WSTECZ chowa OSD.
+
+## Nowości w 0.12.0 – personalizacja
+
+W **Ustawieniach** są teraz trzy osobne ekrany: **Edytor OSD**, **Personalizacja karty technicznej** oraz **Skróty pilota**. Dają możliwość zmiany stylu i geometrii nakładki, widocznych wykresów i czasu historii oraz funkcji przytrzymanych lub kolorowych klawiszy. Wartości domyślne zachowują dotychczasowy wygląd i sterowanie. Każdy ekran można przywrócić do ustawień domyślnych.
 
 ## Ustawienia
 

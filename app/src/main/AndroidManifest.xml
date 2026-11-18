@@ -43,6 +43,7 @@
         <activity android:name=".ui.ServersActivity" android:exported="true" />
         <activity android:name=".ui.GuideActivity" android:exported="false" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
+        <activity android:name=".ui.PersonalizationActivity" android:exported="false" />
         <activity
             android:name=".ui.LiveActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

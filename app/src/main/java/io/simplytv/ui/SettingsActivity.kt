@@ -45,9 +45,25 @@ class SettingsActivity : LookActivity() {
         toggle(R.drawable.ic_antenna, R.string.set_osd_tech, R.string.set_osd_tech_desc, "osd_tech", true)
         toggle(R.drawable.ic_recordings, R.string.set_osd_desc, R.string.set_osd_desc_desc, "osd_desc", true)
 
+        row(R.drawable.ic_info, getString(R.string.personal_osd), getString(R.string.personal_osd_entry_desc),
+            value = { getString(R.string.set_choose) to null }) {
+            openPersonalization("osd")
+        }
+
         section(R.string.set_sec_player)
         toggle(R.drawable.ic_antenna, R.string.set_tuner_card, R.string.set_tuner_card_desc, "tuner_info", false)
         toggle(R.drawable.ic_tv, R.string.tunneling, R.string.set_tunneling_desc, "tunneling", true)
+
+        row(R.drawable.ic_antenna, getString(R.string.personal_card), getString(R.string.personal_card_entry_desc),
+            value = { getString(R.string.set_choose) to null }) {
+            openPersonalization("card")
+        }
+
+        section(R.string.personal_remote)
+        row(R.drawable.ic_settings, getString(R.string.personal_remote_settings), getString(R.string.personal_remote_entry_desc),
+            value = { getString(R.string.set_choose) to null }) {
+            openPersonalization("remote")
+        }
 
         section(R.string.set_sec_look)
         row(
@@ -191,6 +207,10 @@ class SettingsActivity : LookActivity() {
         }
         rows.addView(v)
         if (first == null) first = v
+    }
+
+    private fun openPersonalization(page: String) {
+        startActivity(Intent(this, PersonalizationActivity::class.java).putExtra("page", page))
     }
 
     private fun toggleAutostart() {

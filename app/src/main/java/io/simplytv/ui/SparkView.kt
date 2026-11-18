@@ -27,10 +27,11 @@ class SparkView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
     var maxGap = 15L
 
     private val points = ArrayList<Point>()
-    private var series = listOf(
+    private fun defaultSignalSeries() = listOf(
         Series(stroke("#7aa7ff", 3f), 35f, false),
         Series(stroke("#bdd293", 2f).apply { alpha = 170 }, 100f, false),
     )
+    private var series = defaultSignalSeries()
     private val pGrid = Paint().apply { color = Color.parseColor("#22ffffff"); strokeWidth = 1f }
     private val pFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
@@ -44,6 +45,12 @@ class SparkView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
     /** Replaces the series: (colour, max, filled area). */
     fun setup(vararg s: Triple<String, Float, Boolean>) {
         series = s.mapIndexed { i, (c, m, f) -> Series(stroke(c, if (i == 0) 2.5f else 1.8f), m, f) }
+        invalidate()
+    }
+
+    /** Restore the exact original SNR/signal paint widths and translucency. */
+    fun restoreSignalDefaults() {
+        series = defaultSignalSeries()
         invalidate()
     }
 

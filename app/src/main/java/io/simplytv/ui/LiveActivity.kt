@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +34,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import io.simplytv.Dvr
+import io.simplytv.Customization as Cfg
 import io.simplytv.Prefs
 import io.simplytv.R
 import io.simplytv.Server
@@ -71,10 +75,12 @@ class LiveActivity : LookActivity() {
     private lateinit var cpuSpark: SparkView
     private lateinit var rateSpark: SparkView
 
-    /** Server statistics history already shown (unix s), 0: ask for the last minutes. */
+    /** Last server-side timestamp read (unix s); zero requests a full history snapshot. */
     private var histSince = 0L
-    /** Tuner + multiplex the signal chart belongs to; another one starts a fresh chart. */
+    /** Server + tuner + multiplex the charts belong to. */
     private var histKey: String? = null
+    /** Aligns server-side timestamps to the TV's clock without changing the API cursor. */
+    private val historyClock = ServerHistoryClock()
     /** Received bitrate, measured here every 2 s while playing (no network). */
     private var rateLast: Float? = null
     private var rateBytes = -1L
@@ -107,6 +113,7 @@ class LiveActivity : LookActivity() {
     private var digits = ""
     private var cardUntil = 0L
     private var cardPolling = false
+    private var cardPollGeneration = 0
     private var osdUntil = 0L
     private var osdSignal: JSONObject? = null
     private var osdSignalAt = 0L
@@ -147,6 +154,8 @@ class LiveActivity : LookActivity() {
         rateSpark = findViewById<SparkView>(R.id.t_rate_spark).apply {
             setup(Triple("#7aa7ff", 0f, true))
         }
+        applyOsdLayout()
+        applyCardLayout()
         player = Players.create(this, live = true, meter = meter, tunneling = Players.tunneling(this))
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -213,6 +222,16 @@ class LiveActivity : LookActivity() {
         val seq = ++loadSeq
         player.stop()
         tuneSeq++
+        hideOsd()
+        cardUntil = 0
+        card.visibility = View.GONE
+        cardPolling = false
+        cardPollGeneration++
+        resetCardHistory(resetRate = true)
+        osdSignal = null
+        osdSignalAt = 0
+        osdBytes = -1
+        osdRate = null
         channels = emptyList()
         events = emptyMap()
         dvr.clear()
@@ -305,6 +324,8 @@ class LiveActivity : LookActivity() {
         val changed = target != index
         if (changed && index >= 0) previous = index
         index = target
+        if (changed) resetCardHistory(resetRate = true)
+        val seq = ++tuneSeq
         val ch = channels[index]
         // Do not write preferences to disk every 5 seconds during a prolonged outage.
         if (changed || banner) {
@@ -323,10 +344,10 @@ class LiveActivity : LookActivity() {
         }
         updateRec()
         player.stop()
-        val seq = ++tuneSeq
+        val srv = ServerConfig.load(this)
         io.execute {
             try {
-                val url = Server.session(this) { Server.ticketUrl(this, it, channelId = ch.id) }
+                val url = Server.session(this, srv) { Server.ticketUrl(this, it, channelId = ch.id, c = srv) }
                 main.post {
                     if (!active || seq != tuneSeq) return@post
                     player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build())
@@ -390,9 +411,39 @@ class LiveActivity : LookActivity() {
         }
     }
 
+    /** Only adjusts this overlay; Look.scale() and the video surface remain unchanged. */
+    private fun applyOsdLayout() {
+        val density = resources.displayMetrics.density
+        val widthPercent = Cfg.osdWidth(this)
+        val top = Cfg.osdPosition(this) == 1
+        (osd.layoutParams as FrameLayout.LayoutParams).apply {
+            width = if (widthPercent == 100) ViewGroup.LayoutParams.MATCH_PARENT
+                else resources.displayMetrics.widthPixels * widthPercent / 100
+            gravity = (if (top) Gravity.TOP else Gravity.BOTTOM) or Gravity.CENTER_HORIZONTAL
+            osd.layoutParams = this
+        }
+        val pad = (Cfg.osdPadding(this) * density + 0.5f).toInt()
+        val topPad = if (top) 30 else 80
+        val bottomPad = if (top) 80 else 30
+        osd.setPadding(pad, (topPad * density + 0.5f).toInt(), pad, (bottomPad * density + 0.5f).toInt())
+        osd.setBackgroundResource(if (top) R.drawable.osd_bg_top else R.drawable.osd_bg)
+        osd.background?.mutate()?.alpha = (Cfg.osdOpacity(this) * 255 / 100)
+        findViewById<View>(R.id.o_clock_box).visibility =
+            if (Cfg.osdClock(this) && Cfg.osdMode(this) != Cfg.OSD_MINIMAL) View.VISIBLE else View.GONE
+        val title = Cfg.osdTitle(this).toFloat()
+        findViewById<TextView>(R.id.o_now_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, title)
+        findViewById<TextView>(R.id.o_name).setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * title / 22f)
+        val epg = Cfg.osdEpgSize(this).toFloat()
+        listOf(R.id.o_prev, R.id.o_next, R.id.o_later).forEach { id ->
+            findViewById<TextView>(id).setTextSize(TypedValue.COMPLEX_UNIT_SP, epg)
+        }
+        findViewById<TextView>(R.id.o_now_desc).setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * epg / 14f)
+    }
+
     /** Shows the OSD for `seconds` (programme info, progress, technical details). */
     private fun showOsd(seconds: Int = Prefs.osdSeconds(this)) {
         val ch = channels.getOrNull(index) ?: return
+        applyOsdLayout()
         osdUntil = System.currentTimeMillis() + seconds * 1000L
         findViewById<TextView>(R.id.o_number).text = ch.number.toString()
         findViewById<TextView>(R.id.o_name).text = ch.name
@@ -402,7 +453,7 @@ class LiveActivity : LookActivity() {
         osd.animate().cancel()
         if (osd.visibility != View.VISIBLE) {
             osd.alpha = 0f
-            osd.translationY = 40f
+            osd.translationY = if (Cfg.osdPosition(this) == 1) -40f else 40f
             osd.visibility = View.VISIBLE
         }
         osd.animate().alpha(1f).translationY(0f).setDuration(180).start()
@@ -415,17 +466,23 @@ class LiveActivity : LookActivity() {
         if (osd.visibility != View.VISIBLE) return
         osdUntil = 0
         // the end action does not run if showOsd() cancels the animation
-        osd.animate().alpha(0f).translationY(40f).setDuration(160).withEndAction { osd.visibility = View.GONE }.start()
+        osd.animate().alpha(0f).translationY(if (Cfg.osdPosition(this) == 1) -40f else 40f)
+            .setDuration(160).withEndAction { osd.visibility = View.GONE }.start()
     }
 
     private fun fillProgrammes(ch: HChannel) {
         val t = System.currentTimeMillis() / 1000
         val (prev, now, later) = around(ch, t)
+        val mode = Cfg.osdMode(this)
+        val minimal = mode == Cfg.OSD_MINIMAL
         findViewById<View>(R.id.o_now_box).visibility = View.VISIBLE
+        findViewById<View>(R.id.o_now_label).visibility = if (minimal) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.o_now_time).visibility = if (minimal) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.o_now_left).visibility = if (minimal) View.GONE else View.VISIBLE
         if (now != null) {
             findViewById<TextView>(R.id.o_now_time).text = span(now)
             findViewById<TextView>(R.id.o_now_title).text = now.title
-            val desc = if (Prefs.osdDescription(this)) now.description.ifEmpty { now.summary }.replace('\n', ' ') else ""
+            val desc = if (!minimal && Prefs.osdDescription(this)) now.description.ifEmpty { now.summary }.replace('\n', ' ') else ""
             findViewById<TextView>(R.id.o_now_desc).apply {
                 text = desc
                 visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE
@@ -439,14 +496,28 @@ class LiveActivity : LookActivity() {
             findViewById<TextView>(R.id.o_now_left).text = ""
         }
         fun column(box: Int, label: Int, value: Int, title: String, e: HEvent?) {
-            findViewById<View>(box).visibility = if (e == null) View.INVISIBLE else View.VISIBLE
+            // Absent programmes must not reserve one third of the row.
+            findViewById<View>(box).visibility = if (e == null) View.GONE else View.VISIBLE
             findViewById<TextView>(label).text = title
             findViewById<TextView>(value).text = e?.let { fmtTime.format(Date(it.start * 1000)) + "  " + it.title } ?: ""
         }
-        column(R.id.o_prev_box, R.id.o_prev_label, R.id.o_prev, getString(R.string.osd_before), prev)
-        column(R.id.o_next_box, R.id.o_next_label, R.id.o_next, getString(R.string.osd_next), later.getOrNull(0))
-        column(R.id.o_later_box, R.id.o_later_label, R.id.o_later, getString(R.string.osd_later), later.getOrNull(1))
-        findViewById<View>(R.id.o_more).visibility = if (prev == null && later.isEmpty()) View.GONE else View.VISIBLE
+        column(R.id.o_prev_box, R.id.o_prev_label, R.id.o_prev, getString(R.string.osd_before),
+            prev.takeIf { mode == Cfg.OSD_EXPANDED })
+        column(R.id.o_next_box, R.id.o_next_label, R.id.o_next, getString(R.string.osd_next),
+            later.getOrNull(0).takeIf { !minimal })
+        column(R.id.o_later_box, R.id.o_later_label, R.id.o_later, getString(R.string.osd_later),
+            later.getOrNull(1).takeIf { mode == Cfg.OSD_EXPANDED && Cfg.osdLater(this) })
+        val boxes = listOf(R.id.o_prev_box, R.id.o_next_box, R.id.o_later_box)
+            .map { findViewById<LinearLayout>(it) }
+            .filter { it.visibility == View.VISIBLE }
+        val gap = (Cfg.osdGap(this) * resources.displayMetrics.density + 0.5f).toInt()
+        boxes.forEachIndexed { i, box ->
+            (box.layoutParams as LinearLayout.LayoutParams).apply {
+                marginEnd = if (i == boxes.lastIndex) 0 else gap
+                box.layoutParams = this
+            }
+        }
+        findViewById<View>(R.id.o_more).visibility = if (boxes.isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** Every second while the OSD is shown: clock, progress, technical chips. */
@@ -476,17 +547,19 @@ class LiveActivity : LookActivity() {
         }
         renderChips(ch)
         // signal from the server, every 2 s while the OSD is up
-        if (Prefs.osdTech(this) && nowMs - osdSignalAt >= 2000) {
+        if (Prefs.osdTech(this) && Cfg.osdMode(this) != Cfg.OSD_MINIMAL && nowMs - osdSignalAt >= 2000) {
             osdSignalAt = nowMs
             val chId = ch.id
+            val seq = tuneSeq
+            val srv = ServerConfig.load(this)
             io.execute {
                 val j = try {
-                    Server.getJson(this, "/api/status/inputs?channel=$chId").optJSONArray("entries")?.optJSONObject(0)
+                    Server.getJson(this, "/api/status/inputs?channel=$chId", srv).optJSONArray("entries")?.optJSONObject(0)
                 } catch (_: Exception) {
                     null
                 }
                 main.post {
-                    if (channels.getOrNull(index)?.id == chId) {
+                    if (active && seq == tuneSeq && srv.id == serverId && channels.getOrNull(index)?.id == chId) {
                         osdSignal = j
                         if (osd.visibility == View.VISIBLE) renderChips(channels[index])
                     }
@@ -513,7 +586,7 @@ class LiveActivity : LookActivity() {
         val box = findViewById<LinearLayout>(R.id.o_chips)
         box.removeAllViews()
         if (activeRecording(ch.id) != null) box.addView(chip("REC", rec = true))
-        if (!Prefs.osdTech(this)) {
+        if (!Prefs.osdTech(this) || Cfg.osdMode(this) == Cfg.OSD_MINIMAL) {
             box.visibility = if (box.childCount > 0) View.VISIBLE else View.GONE
             return
         }
@@ -562,6 +635,62 @@ class LiveActivity : LookActivity() {
 
     // ------------------------------------------------------------ tuner card
 
+    /** The next tuner/server starts with fresh history and a fresh receive-rate baseline. */
+    private fun resetCardHistory(resetRate: Boolean = false) {
+        histSince = 0
+        histKey = null
+        historyClock.reset()
+        spark.clear()
+        cpuSpark.clear()
+        if (resetRate) {
+            rateSpark.clear()
+            rateLast = null
+            rateBytes = -1
+            rateAt = 0
+        }
+    }
+
+    private var lastCardWindow = 0L
+
+    /** Reuses the existing charts and server timestamp synchronization. */
+    private fun applyCardLayout() {
+        val window = Cfg.cardWindow(this).toLong()
+        if (lastCardWindow != 0L && lastCardWindow != window) {
+            // Re-read the server's full history for the new window, keeping the
+            // original cross-server reset and late-response protection intact.
+            resetCardHistory(resetRate = false)
+        }
+        lastCardWindow = window
+        spark.window = window
+        cpuSpark.window = window
+        rateSpark.window = window
+        (card.layoutParams as FrameLayout.LayoutParams).apply {
+            width = (Cfg.cardWidth(this@LiveActivity) * resources.displayMetrics.density + 0.5f).toInt()
+            card.layoutParams = this
+        }
+        card.background?.mutate()?.alpha = Cfg.cardOpacity(this) * 255 / 100
+        findViewById<View>(R.id.t_signal_row).visibility = if (Cfg.cardSignal(this)) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.t_cpu_row).visibility = if (Cfg.cardCpu(this)) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.t_rate_row).visibility = if (Cfg.cardRate(this)) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.t_video).visibility = if (Cfg.cardVideo(this)) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.t_details).visibility = if (Cfg.cardDetails(this)) View.VISIBLE else View.GONE
+        val palette = Cfg.cardPalette(this)
+        if (palette == 0) {
+            // Pixel-for-pixel paint configuration of the old chart: the secondary
+            // signal line retains its previous 170/255 alpha and 2 px stroke.
+            spark.restoreSignalDefaults()
+            cpuSpark.setup(Triple(Look.hex(Look.color(this)), 100f, true), Triple("#e8ece9", 100f, false))
+            rateSpark.setup(Triple("#7aa7ff", 0f, true))
+        } else {
+            val (signal, strength, cpu, rate) = if (palette == 1)
+                listOf("#ffb36c", "#ffdf93", "#ff8673", "#ffcf67")
+            else listOf("#d5dad6", "#89938f", "#d5dad6", "#d5dad6")
+            spark.setup(Triple(signal, 35f, false), Triple(strength, 100f, false))
+            cpuSpark.setup(Triple(cpu, 100f, true), Triple("#e8ece9", 100f, false))
+            rateSpark.setup(Triple(rate, 0f, true))
+        }
+    }
+
     /** Shows the tuner card for a few seconds, refreshing it every second from the server. */
     private fun showCard(seconds: Int = 8) {
         cardUntil = System.currentTimeMillis() + seconds * 1000L
@@ -573,38 +702,50 @@ class LiveActivity : LookActivity() {
         }
         if (!cardPolling) {
             cardPolling = true
-            pollCard()
+            pollCard(++cardPollGeneration)
         }
     }
 
-    private fun pollCard() {
-        if (System.currentTimeMillis() > cardUntil || isFinishing) {
+    private fun pollCard(generation: Int) {
+        if (generation != cardPollGeneration) return
+        if (!active || System.currentTimeMillis() > cardUntil || isFinishing) {
             card.visibility = View.GONE
             cardPolling = false
             return
         }
         val ch = channels.getOrNull(index)
         if (ch == null) {
-            main.postDelayed({ pollCard() }, 1000)
+            main.postDelayed({ pollCard(generation) }, 1000)
             return
         }
+        val seq = tuneSeq
+        val srv = ServerConfig.load(this)
+        // The backend keeps up to 15 min of samples. A complete first read also works
+        // when that server's clock differs from Android's; overlap tolerates polling races.
+        val since = if (histSince > 0) (histSince - 10).coerceAtLeast(0) else 0L
         io.execute {
             val t = try {
-                val since = if (histSince > 0) histSince else System.currentTimeMillis() / 1000 - 300
-                Server.getJson(this, "/api/status/inputs?channel=${ch.id}&since=$since").optJSONArray("entries")?.optJSONObject(0)
+                Server.getJson(this, "/api/status/inputs?channel=${ch.id}&since=$since", srv).optJSONArray("entries")?.optJSONObject(0)
             } catch (_: Exception) {
                 null
             }
             main.post {
+                if (generation != cardPollGeneration) return@post
+                // Never mix an outstanding request from another channel or server into
+                // the charts (channel IDs can be identical on different servers).
+                if (!active || seq != tuneSeq || srv.id != serverId || channels.getOrNull(index)?.id != ch.id) {
+                    main.postDelayed({ pollCard(generation) }, 200)
+                    return@post
+                }
                 val rate = rateLast?.toDouble()
                 if (t != null) {
-                    addHistory(t)
+                    addHistory(t, srv.id)
                     renderCard(t, rate)
                 } else {
                     renderRate(rate, null)
                 }
                 renderVideo()
-                main.postDelayed({ pollCard() }, 1000)
+                main.postDelayed({ pollCard(generation) }, 1000)
             }
         }
     }
@@ -613,12 +754,15 @@ class LiveActivity : LookActivity() {
      * Adds the server's statistics samples (every 2 s, kept 15 min) to the charts: signal /
      * SNR and server CPU show the last minutes as soon as the card opens.
      */
-    private fun addHistory(t: JSONObject) {
-        val key = t.optString("input") + "|" + t.optString("stream")
+    private fun addHistory(t: JSONObject, srvId: String) {
+        val key = srvId + "|" + t.optString("input") + "|" + t.optString("stream")
         if (key != histKey) {
             if (histKey != null) {
-                // another tuner or multiplex: its own history, from the start
+                // A tuner reassignment can happen without a channel change. The next
+                // poll will request its full history instead of using the old cursor.
                 spark.clear()
+                cpuSpark.clear()
+                historyClock.reset()
                 histKey = key
                 histSince = 0
                 return
@@ -633,22 +777,37 @@ class LiveActivity : LookActivity() {
             return
         }
         var newest = histSince
-        t.optJSONArray("history")?.let { h ->
+        val signalHistory = t.optJSONArray("history")
+        val hostHistory = t.optJSONArray("host_history")
+        fun newestTime(h: org.json.JSONArray?): Long {
+            if (h == null) return 0L
+            var latest = 0L
+            for (i in 0 until h.length()) {
+                latest = maxOf(latest, h.optJSONArray(i)?.optLong(0) ?: 0L)
+            }
+            return latest
+        }
+        // Both signal and CPU are sampled on the server. Its clock can be minutes behind
+        // the TV clock; the cursor stays in server time, but drawn points are adjusted.
+        historyClock.observe(maxOf(newestTime(signalHistory), newestTime(hostHistory)), System.currentTimeMillis() / 1000)
+        signalHistory?.let { h ->
             for (i in 0 until h.length()) {
                 val r = h.optJSONArray(i) ?: continue
                 val ts = r.optLong(0)
+                if (ts <= 0) continue
                 val sig = if (r.isNull(1)) null else r.optDouble(1).toFloat()
                 val snr = if (r.isNull(2)) null else r.optDouble(2).toFloat()
-                spark.add(ts, snr, sig)
+                spark.add(historyClock.onDeviceTimeline(ts), snr, sig)
                 newest = maxOf(newest, ts)
             }
         }
-        t.optJSONArray("host_history")?.let { h ->
+        hostHistory?.let { h ->
             for (i in 0 until h.length()) {
                 val r = h.optJSONArray(i) ?: continue
                 val ts = r.optLong(0)
+                if (ts <= 0) continue
                 cpuSpark.add(
-                    ts,
+                    historyClock.onDeviceTimeline(ts),
                     if (r.isNull(1)) null else r.optDouble(1).toFloat(),
                     if (r.isNull(2)) null else r.optDouble(2).toFloat(),
                 )
@@ -882,6 +1041,74 @@ class LiveActivity : LookActivity() {
         toast(getString(if (off) R.string.subtitles_off else R.string.subtitles_on))
     }
 
+    // ------------------------------------------------------------ remote shortcuts
+
+    private var heldKey = -1
+    private var heldTriggered = false
+    private val holdAction = Runnable {
+        val code = heldKey
+        val key = longBinding(code)
+        if (active && key != null && listPanel.visibility != View.VISIBLE && grid.visibility != View.VISIBLE) {
+            heldTriggered = true
+            runShortcut(Cfg.binding(this, key))
+        }
+    }
+
+    private fun longBinding(code: Int): String? = when (code) {
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> Cfg.LONG_OK
+        KeyEvent.KEYCODE_DPAD_LEFT -> Cfg.LONG_LEFT
+        KeyEvent.KEYCODE_DPAD_RIGHT -> Cfg.LONG_RIGHT
+        else -> null
+    }
+
+    private fun startLongPress(code: Int, event: KeyEvent): Boolean {
+        val key = longBinding(code) ?: return false
+        if (Cfg.binding(this, key) == Cfg.NONE) return false
+        if (event.repeatCount == 0) {
+            cancelLongPress()
+            heldKey = code
+            heldTriggered = false
+            main.postDelayed(holdAction, 550)
+        }
+        // Remote key repeats must not repeatedly trigger a short-press action.
+        return true
+    }
+
+    private fun cancelLongPress() {
+        main.removeCallbacks(holdAction)
+        heldKey = -1
+    }
+
+    private fun colourShortcut(binding: String, original: () -> Unit) {
+        val action = Cfg.binding(this, binding)
+        if (action == Cfg.ORIGINAL) original() else runShortcut(action)
+    }
+
+    private fun toggleAutomaticCard() {
+        val on = !tunerInfo
+        prefs().edit().putBoolean("tuner_info", on).apply()
+        toast(getString(R.string.tuner_info) + ": " + getString(if (on) R.string.on else R.string.off))
+        if (on) showCard() else cardUntil = 0
+    }
+
+    private fun runShortcut(action: Int) {
+        when (action) {
+            Cfg.SHOW_OSD -> {
+                showOsd(seconds = maxOf(Prefs.osdSeconds(this), 10))
+                if (tunerInfo) showCard()
+            }
+            Cfg.SHOW_CARD -> showCard(seconds = 10)
+            Cfg.OPEN_LIST -> openList()
+            Cfg.OPEN_GUIDE -> openGuide(index)
+            Cfg.CHOOSE_SERVER -> chooseServer()
+            Cfg.LAST_CHANNEL -> if (previous >= 0) tune(previous)
+            Cfg.AUDIO -> cycleAudio()
+            Cfg.SUBTITLES -> toggleSubtitles()
+            Cfg.RECORD -> recordCurrent()
+            // NONE is intentionally inert. ORIGINAL is only valid for the colour buttons.
+        }
+    }
+
     // ------------------------------------------------------------ keys
 
     /** GUIDE before any view (PlayerView) gets the key. */
@@ -897,6 +1124,18 @@ class LiveActivity : LookActivity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == heldKey) {
+            val longPress = heldTriggered
+            cancelLongPress()
+            if (!longPress && active && listPanel.visibility != View.VISIBLE && grid.visibility != View.VISIBLE) {
+                performPlaybackKey(keyCode)
+            }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -916,6 +1155,13 @@ class LiveActivity : LookActivity() {
             }
             return true
         }
+        if (startLongPress(keyCode, event)) return true
+        if (performPlaybackKey(keyCode)) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    /** The old short-press mapping is preserved unless a colour key is explicitly rebound. */
+    private fun performPlaybackKey(keyCode: Int): Boolean {
         when (keyCode) {
             // like a TV remote: up / CH+ = next channel, down / CH- = previous
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> tune(index + 1)
@@ -931,18 +1177,14 @@ class LiveActivity : LookActivity() {
                     if (tunerInfo) showCard()
                 }
             }
-            KeyEvent.KEYCODE_BACK -> if (osd.visibility == View.VISIBLE) hideOsd() else return super.onKeyDown(keyCode, event)
+            KeyEvent.KEYCODE_BACK -> if (osd.visibility == View.VISIBLE) hideOsd() else return false
             KeyEvent.KEYCODE_LAST_CHANNEL -> if (previous >= 0) tune(previous)
             KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_MEDIA_RECORD -> recordCurrent()
-            KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> cycleAudio()
-            KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_CAPTIONS -> toggleSubtitles()
-            KeyEvent.KEYCODE_PROG_BLUE -> {
-                // toggles the automatic tuner card
-                val on = !tunerInfo
-                prefs().edit().putBoolean("tuner_info", on).apply()
-                toast(getString(R.string.tuner_info) + ": " + getString(if (on) R.string.on else R.string.off))
-                if (on) showCard() else cardUntil = 0
-            }
+            KeyEvent.KEYCODE_PROG_GREEN -> colourShortcut(Cfg.GREEN) { cycleAudio() }
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> cycleAudio()
+            KeyEvent.KEYCODE_PROG_YELLOW -> colourShortcut(Cfg.YELLOW) { toggleSubtitles() }
+            KeyEvent.KEYCODE_CAPTIONS -> toggleSubtitles()
+            KeyEvent.KEYCODE_PROG_BLUE -> colourShortcut(Cfg.BLUE) { toggleAutomaticCard() }
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
                 digits += (keyCode - KeyEvent.KEYCODE_0).toString()
                 findViewById<TextView>(R.id.digits).apply {
@@ -952,9 +1194,14 @@ class LiveActivity : LookActivity() {
                 main.removeCallbacks(digitsDone)
                 main.postDelayed(digitsDone, 1500)
             }
-            else -> return super.onKeyDown(keyCode, event)
+            else -> return false
         }
         return true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyCardLayout()
     }
 
     override fun onStart() {
@@ -966,6 +1213,7 @@ class LiveActivity : LookActivity() {
     }
 
     override fun onStop() {
+        cancelLongPress()
         active = false
         tuneSeq++
         loadSeq++

@@ -38,9 +38,11 @@ they are signed with the same key.
 1. TV: *Settings → System → About* – press *Build* 7 times (developer mode).
 2. TV: *Settings → System → Developer options* – turn on *Network debugging* (*ADB debugging*).
 3. Computer (same network):
+
    ```sh
    scripts/install-tv.sh <TV address>      # e.g. 192.168.1.50
    ```
+
    The first time the TV asks whether to allow this computer – choose *Always allow* and run the
    command again if it stopped.
 
@@ -67,6 +69,10 @@ The player comes first: *Watch TV* has the focus, so OK opens it on the last cha
 ## On-screen display (OSD)
 
 On every channel change, and with INFO or the left arrow at any time, the player shows at the bottom: channel number, logo and name; small chips with the picture (Full HD 1920×1080 50 fps), audio (E-AC-3 5.1), signal and SNR from the server (green / amber / red) and the bitrate the TV actually receives, plus REC while the channel is being recorded; the clock and date; what is on **now** with its time, a progress bar, minutes left and a short description; and what was on **before**, what comes **next** and **later**. INFO / left again or BACK hides it.
+
+## New in 0.12.0 – personalization
+
+In **Settings** three new submenus configure the **OSD** (style, width, position, spacing, fonts), **technical card** (charts, history window, palette, visibility), and **remote shortcuts** (optional long OK/left/right, remappable coloured buttons). Existing defaults and previously fixed graph/OSD behaviour are preserved.
 
 ## Settings
 

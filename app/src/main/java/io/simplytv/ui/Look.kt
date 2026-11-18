@@ -44,7 +44,7 @@ object Look {
 
     fun setAccent(ctx: Context, a: Accent) = p(ctx).edit().putString("accent", a.key).apply()
 
-    fun scale(ctx: Context) = p(ctx).getInt("ui_scale", 100).coerceIn(SCALES.first(), SCALES.last())
+    fun scale(ctx: Context) = p(ctx).getInt("ui_scale", 80).coerceIn(SCALES.first(), SCALES.last())
 
     fun setScale(ctx: Context, v: Int) = p(ctx).edit().putInt("ui_scale", v).apply()
 
