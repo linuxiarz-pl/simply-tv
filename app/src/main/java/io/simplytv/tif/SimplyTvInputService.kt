@@ -29,6 +29,7 @@ import io.simplytv.R
 import io.simplytv.Server
 import io.simplytv.ServerConfig
 import io.simplytv.htsp.HtsMsg
+import io.simplytv.player.PlaybackRecovery
 import io.simplytv.player.Players
 import java.util.concurrent.Executors
 
@@ -62,11 +63,12 @@ class SimplyTvInputService : TvInputService() {
     @OptIn(UnstableApi::class)
     private class PlayerSession(private val ctx: Context) : Session(ctx), Player.Listener {
         private val main = Handler(Looper.getMainLooper())
+        private val recovery = PlaybackRecovery(main)
         private val io = Executors.newSingleThreadExecutor()
         private val player = Players.create(ctx, live = true).also { it.addListener(this) }
         private var subtitles: SubtitleView? = null
         private var current: Uri? = null
-        private var retries = 0
+        private var released = false
         private var recorded = false
         private var tuneSeq = 0
 
@@ -81,6 +83,10 @@ class SimplyTvInputService : TvInputService() {
         }
 
         override fun onRelease() {
+            released = true
+            current = null
+            tuneSeq++
+            recovery.cancel()
             player.release()
             io.shutdownNow()
         }
@@ -100,9 +106,9 @@ class SimplyTvInputService : TvInputService() {
         }
 
         override fun onTune(channelUri: Uri): Boolean {
+            recovery.cancel()
             current = channelUri
             recorded = false
-            retries = 0
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
             notifyTimeShiftStatusChanged(TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED)
             player.stop()
@@ -117,14 +123,25 @@ class SimplyTvInputService : TvInputService() {
                     val (srv, serviceId) = channelOf(ctx, channelUri)
                     val url = Server.session(ctx, srv) { Server.ticketUrl(ctx, it, channelId = serviceId, c = srv) }
                     main.post {
-                        if (seq != tuneSeq) return@post
+                        if (released || recorded || current != channelUri || seq != tuneSeq) return@post
                         play(url, live = true)
                         notifyContentAllowed()
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "tune failed: ${e.message}")
-                    main.post { if (seq == tuneSeq) notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN) }
+                    main.post {
+                        if (!released && !recorded && current == channelUri && seq == tuneSeq) reconnect(channelUri)
+                    }
                 }
+            }
+        }
+
+        private fun reconnect(channelUri: Uri) {
+            if (released || recorded || current != channelUri) return
+            val seq = tuneSeq
+            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING)
+            recovery.retry {
+                if (!released && !recorded && current == channelUri && seq == tuneSeq) start(channelUri)
             }
         }
 
@@ -141,6 +158,8 @@ class SimplyTvInputService : TvInputService() {
         // ---- recorded programmes (TvView.timeShiftPlay with a RecordedPrograms uri)
 
         override fun onTimeShiftPlay(recordedProgramUri: Uri) {
+            recovery.cancel()
+            current = null
             recorded = true
             tuneSeq++
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
@@ -158,13 +177,17 @@ class SimplyTvInputService : TvInputService() {
                         ?: throw IllegalStateException("not a simply-tv recording")
                     val url = Server.session(ctx, srv) { Server.ticketUrl(ctx, it, dvrId = dvrId, c = srv) }
                     main.post {
-                        if (seq != tuneSeq) return@post
+                        if (released || !recorded || seq != tuneSeq) return@post
                         play(url, live = false)
                         notifyTimeShiftStatusChanged(TvInputManager.TIME_SHIFT_STATUS_AVAILABLE)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "recording playback failed: ${e.message}")
-                    main.post { notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN) }
+                    main.post {
+                        if (!released && recorded && seq == tuneSeq) {
+                            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)
+                        }
+                    }
                 }
             }
         }
@@ -198,25 +221,41 @@ class SimplyTvInputService : TvInputService() {
         // ---- player events
 
         override fun onPlaybackStateChanged(state: Int) {
+            if (released) return
             if (state == Player.STATE_READY && recorded && startedAt == 0L) startedAt = System.currentTimeMillis()
-            if (state == Player.STATE_ENDED && !recorded) current?.let { main.postDelayed({ start(it) }, 500) }
+            if (recorded) return
+            when (state) {
+                Player.STATE_READY -> recovery.cancel()
+                Player.STATE_BUFFERING -> {
+                    val uri = current ?: return
+                    val seq = tuneSeq
+                    recovery.watchBuffering {
+                        if (!released && !recorded && current == uri && seq == tuneSeq &&
+                            player.playbackState == Player.STATE_BUFFERING
+                        ) {
+                            Log.w(TAG, "stream buffering timed out; reconnecting")
+                            player.stop()
+                            reconnect(uri)
+                        }
+                    }
+                }
+                Player.STATE_ENDED -> current?.let(::reconnect)
+                else -> recovery.cancelBuffering()
+            }
         }
 
         override fun onRenderedFirstFrame() {
-            retries = 0
+            if (released) return
+            if (!recorded) recovery.cancel()
             notifyVideoAvailable()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (released) return
             Log.w(TAG, "player error: ${error.errorCodeName} ${error.message}")
             val uri = current
-            if (!recorded && uri != null && retries < 5) {
-                retries++
-                notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING)
-                main.postDelayed({ if (current == uri) start(uri) }, 1500L * retries)
-            } else {
-                notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)
-            }
+            if (!recorded && uri != null) reconnect(uri)
+            else notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)
         }
 
         override fun onIsLoadingChanged(isLoading: Boolean) {}

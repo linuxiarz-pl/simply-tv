@@ -40,6 +40,9 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="delete_confirm">Usunąć nagranie „%1$s”?</string>
     <string name="no_recordings">Brak nagrań.</string>
     <string name="no_programmes">Brak programu dla tego kanału.</string>
+    <string name="reconnecting">Brak połączenia: %1$s. Ponawiam za 5 s…</string>
+    <string name="stream_stalled">strumień przestał odpowiadać</string>
+    <string name="stream_ended">strumień został zakończony</string>
     <string name="loading">Wczytywanie…</string>
     <string name="state_scheduled">zaplanowane</string>
     <string name="state_recording">trwa nagrywanie</string>

@@ -36,6 +36,7 @@ import io.simplytv.R
 import io.simplytv.Server
 import io.simplytv.ServerConfig
 import io.simplytv.player.ByteMeter
+import io.simplytv.player.PlaybackRecovery
 import io.simplytv.player.Players
 import io.simplytv.tif.EpgSync
 import io.simplytv.tif.HChannel
@@ -56,6 +57,8 @@ import java.util.concurrent.Executors
  */
 class LiveActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
+    private val recovery = PlaybackRecovery(main)
+    private var active = true
     private val io = Executors.newFixedThreadPool(2)
     private lateinit var player: ExoPlayer
     private lateinit var listPanel: LinearLayout
@@ -101,7 +104,6 @@ class LiveActivity : LookActivity() {
     private var decoder = ""
     private var lastRendered = -1
     private var lastDropped = -1
-    private var retries = 0
     private var digits = ""
     private var cardUntil = 0L
     private var cardPolling = false
@@ -154,21 +156,29 @@ class LiveActivity : LookActivity() {
         findViewById<PlayerView>(R.id.player).player = player
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
-                retries = 0
+                recovery.cancel()
                 message.visibility = View.GONE
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) main.postDelayed({ tune(index, banner = false) }, 500)
+                when (state) {
+                    Player.STATE_READY -> recovery.cancel()
+                    Player.STATE_BUFFERING -> {
+                        val seq = tuneSeq
+                        recovery.watchBuffering {
+                            if (active && seq == tuneSeq && player.playbackState == Player.STATE_BUFFERING) {
+                                player.stop()
+                                reconnect(getString(R.string.stream_stalled))
+                            }
+                        }
+                    }
+                    Player.STATE_ENDED -> reconnect(getString(R.string.stream_ended))
+                    else -> recovery.cancelBuffering()
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                if (retries < 5) {
-                    retries++
-                    main.postDelayed({ tune(index, banner = false) }, 1500L * retries)
-                } else {
-                    showMessage(getString(R.string.no_signal, error.errorCodeName))
-                }
+                reconnect(error.errorCodeName)
             }
         })
         list.adapter = adapter
@@ -198,6 +208,8 @@ class LiveActivity : LookActivity() {
 
     /** (Re)loads channels, EPG and recordings of the active server and tunes its last channel. */
     private fun loadServer() {
+        if (!active) return
+        recovery.cancel()
         val seq = ++loadSeq
         player.stop()
         tuneSeq++
@@ -216,7 +228,7 @@ class LiveActivity : LookActivity() {
             try {
                 val snap = EpgSync.fetch(this, epgDays = 2)
                 main.post {
-                    if (seq != loadSeq) return@post
+                    if (!active || seq != loadSeq) return@post
                     channels = snap.channels
                     events = snap.events.groupBy { it.channelId }.mapValues { (_, l) -> l.sortedBy { it.start } }
                     dvr.clear()
@@ -232,7 +244,9 @@ class LiveActivity : LookActivity() {
                     }
                 }
             } catch (e: Exception) {
-                main.post { if (seq == loadSeq) showMessage(getString(R.string.error, e.message ?: e.toString())) }
+                main.post {
+                    if (active && seq == loadSeq) reconnect(e.message ?: e.toString(), reloadChannels = true)
+                }
             }
         }
     }
@@ -265,20 +279,41 @@ class LiveActivity : LookActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
+    /** Reconnect to the selected server/channel and request a fresh playback ticket each time. */
+    private fun reconnect(reason: String, reloadChannels: Boolean = false) {
+        if (!active || isFinishing || isDestroyed) return
+        if (!reloadChannels && channels.getOrNull(index) == null) return
+        val id = serverId
+        val seq = if (reloadChannels) loadSeq else tuneSeq
+        showMessage(getString(R.string.reconnecting, reason))
+        recovery.retry {
+            if (!active || isFinishing || isDestroyed || id != serverId) return@retry
+            if (reloadChannels) {
+                if (seq == loadSeq) loadServer()
+            } else if (seq == tuneSeq) {
+                tune(index, banner = false)
+            }
+        }
+    }
+
     // ------------------------------------------------------------ tuning
 
     private fun tune(i: Int, banner: Boolean = true) {
-        if (channels.isEmpty()) return
+        if (!active || channels.isEmpty()) return
+        recovery.cancel()
         val target = (i + channels.size) % channels.size
-        if (target != index && index >= 0) previous = index
+        val changed = target != index
+        if (changed && index >= 0) previous = index
         index = target
         val ch = channels[index]
-        // the start screen shows this channel and what is on it
-        prefs().edit()
-            .putLong(lastKey(), ch.id)
-            .putInt(lastKey() + "_number", ch.number)
-            .putString(lastKey() + "_name", ch.name)
-            .apply()
+        // Do not write preferences to disk every 5 seconds during a prolonged outage.
+        if (changed || banner) {
+            prefs().edit()
+                .putLong(lastKey(), ch.id)
+                .putInt(lastKey() + "_number", ch.number)
+                .putString(lastKey() + "_name", ch.name)
+                .apply()
+        }
         if (banner) {
             osdSignal = null
             osdBytes = -1
@@ -293,13 +328,15 @@ class LiveActivity : LookActivity() {
             try {
                 val url = Server.session(this) { Server.ticketUrl(this, it, channelId = ch.id) }
                 main.post {
-                    if (seq != tuneSeq) return@post
+                    if (!active || seq != tuneSeq) return@post
                     player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build())
                     player.prepare()
                     player.playWhenReady = true
                 }
             } catch (e: Exception) {
-                main.post { if (seq == tuneSeq) showMessage(getString(R.string.error, e.message ?: e.toString())) }
+                main.post {
+                    if (active && seq == tuneSeq) reconnect(e.message ?: e.toString())
+                }
             }
         }
     }
@@ -915,23 +952,33 @@ class LiveActivity : LookActivity() {
 
     override fun onStart() {
         super.onStart()
+        active = true
         rateBytes = -1
         main.removeCallbacks(rateTick)
         main.post(rateTick)
     }
 
     override fun onStop() {
-        super.onStop()
+        active = false
+        tuneSeq++
+        loadSeq++
+        recovery.cancel()
         main.removeCallbacks(rateTick)
         player.stop()
+        super.onStop()
     }
 
     override fun onRestart() {
         super.onRestart()
-        if (index >= 0) tune(index, banner = false)
+        active = true
+        if (index >= 0) tune(index, banner = false) else loadServer()
     }
 
     override fun onDestroy() {
+        active = false
+        tuneSeq++
+        loadSeq++
+        recovery.cancel()
         super.onDestroy()
         player.release()
         io.shutdownNow()

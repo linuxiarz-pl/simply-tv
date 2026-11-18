@@ -14,6 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class HChannel(val id: Long, val number: Int, val name: String, val icon: String, val nextEventId: Long?)
 data class HEvent(
@@ -63,6 +64,7 @@ object EpgSync {
         val events = ArrayList<HEvent>()
         val dvr = ArrayList<HDvr>()
         val done = CountDownLatch(1)
+        val disconnected = AtomicBoolean(false)
         client.onAsync = { m ->
             when (m.method) {
                 "channelAdd" -> channels.add(
@@ -76,7 +78,11 @@ object EpgSync {
                 )
                 "eventAdd" -> events.add(event(m))
                 "dvrEntryAdd" -> dvr.add(dvrEntry(m))
-                "initialSyncCompleted", "__disconnected" -> done.countDown()
+                "initialSyncCompleted" -> done.countDown()
+                "__disconnected" -> {
+                    disconnected.set(true)
+                    done.countDown()
+                }
             }
         }
         client.request(
@@ -86,6 +92,7 @@ object EpgSync {
         )
         if (!done.await(120, TimeUnit.SECONDS)) throw IllegalStateException("the server did not finish the sync")
         client.onAsync = null
+        if (disconnected.get()) throw IllegalStateException("server disconnected during channel sync")
         Snapshot(channels.sortedBy { it.number }, events, dvr)
     }
 
