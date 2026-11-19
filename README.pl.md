@@ -69,6 +69,10 @@ Najpierw odtwarzacz: *Oglądaj telewizję* ma fokus, więc OK otwiera go na osta
 
 Przy każdej zmianie kanału, a przyciskiem INFO lub strzałką w lewo w dowolnej chwili, odtwarzacz pokazuje na dole: numer, logo i nazwę kanału; małe znaczniki z obrazem (Full HD 1920×1080 50 fps), dźwiękiem (E-AC-3 5.1), sygnałem i SNR z serwera (zielony / pomarańczowy / czerwony) oraz przepływnością faktycznie odbieraną przez telewizor, a także REC, gdy kanał jest nagrywany; zegar i datę; co leci **teraz** z godzinami, paskiem postępu, pozostałymi minutami i krótkim opisem; oraz co było **wcześniej**, co będzie **następnie** i **później**. Ponowne INFO / strzałka w lewo albo WSTECZ chowa OSD.
 
+## Poprawka w 0.12.1 – przypisywanie przycisków
+
+Okno wyboru akcji pilota ma teraz ograniczoną wysokość, przewijaną listę dostępną strzałkami pilota i zawsze widoczny przycisk zamknięcia. Po otwarciu zaznacza aktualną akcję.
+
 ## Nowości w 0.12.0 – personalizacja
 
 W **Ustawieniach** są teraz trzy osobne ekrany: **Edytor OSD**, **Personalizacja karty technicznej** oraz **Skróty pilota**. Dają możliwość zmiany stylu i geometrii nakładki, widocznych wykresów i czasu historii oraz funkcji przytrzymanych lub kolorowych klawiszy. Wartości domyślne zachowują dotychczasowy wygląd i sterowanie. Każdy ekran można przywrócić do ustawień domyślnych.

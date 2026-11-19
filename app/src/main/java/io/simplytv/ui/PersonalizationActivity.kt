@@ -1,11 +1,17 @@
 package io.simplytv.ui
 
 import android.app.AlertDialog
+import android.app.Dialog
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import io.simplytv.Customization as Cfg
 import io.simplytv.Prefs
@@ -116,19 +122,82 @@ class PersonalizationActivity : LookActivity() {
 
     private fun binding(title: Int, desc: Int, key: String, actions: IntArray) {
         item(title, desc, { actionName(Cfg.binding(this, key)) }) {
-            val names = actions.map(::actionName).toTypedArray()
-            val position = actions.indexOf(Cfg.binding(this, key)).coerceAtLeast(0)
-            AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle(title)
-                .setSingleChoiceItems(names, position) { dialog, which ->
-                    Prefs.set(this, key, actions[which])
-                    dialog.dismiss()
-                    refreshers.forEach { it() }
-                }
-                .setNegativeButton(R.string.close, null)
-                .show()
+            showBindingDialog(title, key, actions)
         }
     }
+
+    /** Keep the title and close button visible while D-pad navigation scrolls every action. */
+    private fun showBindingDialog(title: Int, key: String, actions: IntArray) {
+        val names = actions.map(::actionName)
+        val position = actions.indexOf(Cfg.binding(this, key)).coerceAtLeast(0)
+        val dialog = Dialog(this, android.R.style.Theme_Material_Dialog_Alert)
+
+        val list = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_SINGLE
+            adapter = ArrayAdapter(
+                this@PersonalizationActivity,
+                android.R.layout.simple_list_item_single_choice,
+                names,
+            )
+            setItemChecked(position, true)
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            setOnItemClickListener { _, _, which, _ ->
+                Prefs.set(this@PersonalizationActivity, key, actions[which])
+                dialog.dismiss()
+                refreshers.forEach { it() }
+            }
+        }
+        val close = Button(this).apply {
+            setText(R.string.close)
+            setOnClickListener { dialog.dismiss() }
+        }
+        val buttons = LinearLayout(this).apply {
+            gravity = Gravity.END
+            setPadding(0, dp(8), dp(8), 0)
+            addView(close, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        val heading = TextView(this).apply {
+            setText(title)
+            setTextAppearance(android.R.style.TextAppearance_Material_Title)
+            setPadding(dp(12), dp(8), dp(12), dp(12))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(heading, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+            // Only this region scrolls; the header and footer never move off-screen.
+            addView(list, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ))
+            addView(buttons, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+
+        dialog.setContentView(panel)
+        dialog.show()
+        val display = resources.displayMetrics
+        val width = minOf((display.widthPixels * 0.85f).toInt(), dp(680))
+        val height = minOf((display.heightPixels * 0.82f).toInt(), dp(120 + names.size * 56))
+        dialog.window?.setLayout(width, height)
+        // Starting on the current binding also works when its row is initially off-screen.
+        list.post {
+            list.setSelection(position)
+            list.requestFocus()
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun actionName(action: Int): String = getString(when (action) {
         Cfg.NONE -> R.string.personal_none
