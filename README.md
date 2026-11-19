@@ -120,3 +120,25 @@ scripts/     build-apk.sh, install-tv.sh, docker/android.Dockerfile
 
 Tests: `gradle :app:testDebugUnitTest` (HTSMSG codec); with
 `SIMPLYTV_TEST_HOST=<server> SIMPLYTV_TEST_PORT=9982` also against a running server.
+
+## Consistent home layouts
+
+The **OLED Minimal, YouTube TV, Netflix, Modern Edge, Broadcast STB and Horizon** home styles now share the classic layout's header, server section and remote legend. All have consistent icons, the same focusable actions and live programme/recording data. Static connection claims and oversized empty panels were removed; server lists scroll. Server and sync focus outlines match the selected style.
+
+Static resource checks (no Android SDK required): `python3 scripts/check-home-layouts.py`. Still build and verify focus navigation on Android TV.
+
+## Home themes and DVB Multi-view (0.13.0)
+
+* **Default: Broadcast STB** on new installs, without overwriting a previously selected theme. Choose directly from the list in *Settings → Home screen style*.
+* **DVB Multi-view:** up to two muted **real live streams** from separate servers. Each uses that server's last channel or the first available channel. Press OK on a preview to switch servers and watch the same channel full-screen. With a single server, the second tile offers server management; with more than two, the active server and the first other server are shown.
+* **Horizon:** a distinct two-column workspace (large live panel and servers side by side), with a compact shortcut rail below.
+* **Studio Desk:** player and servers on one side, 2×2 controls and **real last-sync counts** for the active server on the other.
+* **Channel Matrix:** one large channel tile, a 2×2 shortcut grid and the scrollable server list.
+
+**Device limits:** Multi-view uses up to two separate Media3/ExoPlayer instances, with audio tracks disabled and video tunneling disabled. Actual concurrent playback depends on hardware decoders, stream formats, server capacity and network throughput. If a device cannot decode both streams, the affected tile shows a message and can still be opened with OK in the normal player. All preview players are **released when the home screen leaves the foreground**. Disable it under *Settings → Live previews*.
+
+Static checks: `python3 scripts/check-home-layouts.py`. XML tests do not replace an Android build or on-device multi-decoder testing.
+
+## Layout fixes (0.13.1)
+
+The home-style picker now keeps the **Cancel button permanently visible** while the theme list scrolls. DVB Multi-view has a wider shortcut panel, compact single-line secondary labels, tuned spacing, and a properly sized live-TV action. On shorter screens the previews become slightly shorter and secondary shortcut labels are hidden so the server list remains visible. Remote navigation and the two silent live previews are preserved.

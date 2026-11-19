@@ -32,6 +32,7 @@ import kotlin.concurrent.thread
  */
 class MainActivity : LookActivity() {
     private var askedSetup = false
+    private var homePreviews: HomePreviews? = null
     private val main = Handler(Looper.getMainLooper())
     private val time = DateFormat.getTimeInstance(DateFormat.SHORT)
 
@@ -68,19 +69,61 @@ class MainActivity : LookActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        findViewById<View>(R.id.live).setOnClickListener { startActivity(Intent(this, LiveActivity::class.java)) }
-        findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
-        findViewById<View>(R.id.recordings).setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
-        findViewById<View>(R.id.watch).setOnClickListener { openTvApp() }
-        findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        findViewById<View>(R.id.sync).setOnClickListener {
+        setContentView(Look.homeStyle(this).layout)
+        fitMultiviewOnSmallScreens()
+        findViewById<LinearLayout>(R.id.preview_grid)?.let { homePreviews = HomePreviews(this, it) }
+        // Shared home controls take the corner treatment of the selected style.
+        val syncBackground = when (Look.homeStyle(this).key) {
+            "minimal" -> R.drawable.minimal_tile_bg
+            "sharp", "broadcast", "multiview", "matrix" -> R.drawable.sharp_tile_bg
+            "studio" -> R.drawable.studio_tile_bg
+            "netflix" -> R.drawable.cinema_tile_bg
+            else -> R.drawable.small_button
+        }
+        findViewById<View>(R.id.sync)?.setBackgroundResource(syncBackground)
+        findViewById<View>(R.id.live)?.setOnClickListener { startActivity(Intent(this, LiveActivity::class.java)) }
+        findViewById<View>(R.id.guide)?.setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
+        findViewById<View>(R.id.recordings)?.setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
+        findViewById<View>(R.id.watch)?.setOnClickListener { openTvApp() }
+        findViewById<View>(R.id.settings)?.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        findViewById<View>(R.id.sync)?.setOnClickListener {
             SyncWorker.now(this)
             Toast.makeText(this, R.string.sync_started, Toast.LENGTH_SHORT).show()
         }
         AutoStart.apply(this)
         SyncWorker.schedule(this)
-        findViewById<View>(R.id.live).requestFocus()
+        findViewById<View>(R.id.live)?.requestFocus()
+    }
+
+    /**
+     * A 540dp-high TV screen (or large accessibility text) has less vertical space than
+     * a 720p preview. Preserve both video windows and all four shortcuts, but let their
+     * secondary lines yield to the server list rather than getting clipped.
+     */
+    private fun fitMultiviewOnSmallScreens() {
+        val row = findViewById<View>(R.id.m_multiview_row) ?: return
+        val screenHeightDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
+        val previewHeightDp = (216f - (600f - screenHeightDp).coerceAtLeast(0f) * 0.55f)
+            .toInt().coerceIn(156, 216)
+        if (previewHeightDp < 216) {
+            row.layoutParams = row.layoutParams.apply {
+                height = (previewHeightDp * resources.displayMetrics.density + 0.5f).toInt()
+            }
+        }
+        if (previewHeightDp < 204 || resources.configuration.fontScale > 1.25f) {
+            for (id in intArrayOf(R.id.guide_sub, R.id.recordings_sub, R.id.watch_sub, R.id.settings_sub)) {
+                findViewById<View>(id)?.visibility = View.GONE
+            }
+        }
+        if (screenHeightDp < 570f) {
+            findViewById<View>(R.id.live)?.let { hero ->
+                hero.layoutParams = hero.layoutParams.apply {
+                    height = (76 * resources.displayMetrics.density + 0.5f).toInt()
+                }
+            }
+            // The programme title is still readable, without forcing the progress bar off-screen.
+            findViewById<TextView>(R.id.m_now)?.maxLines = 1
+        }
     }
 
     override fun onResume() {
@@ -90,6 +133,7 @@ class MainActivity : LookActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
         }
         showServer()
+        homePreviews?.start()
         // back from the player or another server: what is on may have changed
         fetchedAt = 0
         checkedAt = 0
@@ -98,14 +142,20 @@ class MainActivity : LookActivity() {
     }
 
     override fun onPause() {
-        super.onPause()
+        homePreviews?.stop()
         main.removeCallbacks(tick)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        homePreviews?.close()
+        super.onDestroy()
     }
 
     private fun showClock() {
         val now = Date()
-        findViewById<TextView>(R.id.m_clock).text = time.format(now)
-        findViewById<TextView>(R.id.m_date).text = DateFormat.getDateInstance(DateFormat.FULL).format(now)
+        findViewById<TextView>(R.id.m_clock)?.text = time.format(now)
+        findViewById<TextView>(R.id.m_date)?.text = DateFormat.getDateInstance(DateFormat.FULL).format(now)
     }
 
     // ------------------------------------------------------------ what is on
@@ -136,7 +186,7 @@ class MainActivity : LookActivity() {
             showNowOn()
             return
         }
-        if (nowOn == null && nowError == null) findViewById<TextView>(R.id.m_now).text = getString(R.string.m_loading)
+        if (nowOn == null && nowError == null) findViewById<TextView>(R.id.m_now)?.text = getString(R.string.m_loading)
         fetching = true
         thread(name = "now-on") {
             var on: NowOn? = null
@@ -174,7 +224,7 @@ class MainActivity : LookActivity() {
     }
 
     private fun showNowOn() {
-        val text = findViewById<TextView>(R.id.m_now)
+        val text = findViewById<TextView>(R.id.m_now) ?: return
         val bar = findViewById<ProgressBar>(R.id.m_progress)
         val t = System.currentTimeMillis() / 1000
         val on = nowOn?.takeIf { t < it.stop }
@@ -182,21 +232,21 @@ class MainActivity : LookActivity() {
         when {
             nowError != null -> {
                 text.text = getString(R.string.m_unreachable, nowError)
-                bar.visibility = View.INVISIBLE
+                bar?.visibility = View.INVISIBLE
             }
             channelLabel == null && lastChannel() == null -> {
                 text.text = getString(R.string.m_first)
-                bar.visibility = View.INVISIBLE
+                bar?.visibility = View.INVISIBLE
             }
             on == null -> {
                 text.text = getString(R.string.m_resume, channelLabel ?: "") + "  ·  " + getString(R.string.m_no_epg)
-                bar.visibility = View.INVISIBLE
+                bar?.visibility = View.INVISIBLE
             }
             else -> {
                 val span = time.format(Date(on.start * 1000)) + "–" + time.format(Date(on.stop * 1000))
                 text.text = getString(R.string.m_resume, channelLabel ?: "") + "  ·  " + getString(R.string.m_now_on, on.title, span)
-                bar.progress = ((t - on.start) * 1000 / (on.stop - on.start).coerceAtLeast(1)).toInt().coerceIn(0, 1000)
-                bar.visibility = View.VISIBLE
+                bar?.progress = ((t - on.start) * 1000 / (on.stop - on.start).coerceAtLeast(1)).toInt().coerceIn(0, 1000)
+                bar?.visibility = View.VISIBLE
             }
         }
     }
@@ -205,22 +255,57 @@ class MainActivity : LookActivity() {
 
     private fun showServer() {
         val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
-        findViewById<TextView>(R.id.guide_sub).text = getString(R.string.sub_guide)
-        findViewById<TextView>(R.id.recordings_sub).text = getString(R.string.sub_recordings, p.getInt("recordings", 0))
-        findViewById<TextView>(R.id.watch_sub).text = getString(R.string.sub_tv_app)
-        findViewById<TextView>(R.id.settings_sub).text = getString(R.string.sub_settings)
+        findViewById<TextView>(R.id.guide_sub)?.text = getString(R.string.sub_guide)
+        findViewById<TextView>(R.id.recordings_sub)?.text = getString(R.string.sub_recordings, p.getInt("recordings", 0))
+        findViewById<TextView>(R.id.watch_sub)?.text = getString(R.string.sub_tv_app)
+        findViewById<TextView>(R.id.settings_sub)?.text = getString(R.string.sub_settings)
         renderServers(ServerConfig.all(this))
+        showStudioStats()
+    }
+
+    /** Synchronized, real server metadata; shown only by the Studio Desk layout. */
+    private fun showStudioStats() {
+        val serverName = findViewById<TextView>(R.id.home_stats_server) ?: return
+        val numbers = findViewById<TextView>(R.id.home_stats_numbers)
+        val updated = findViewById<TextView>(R.id.home_stats_updated)
+        val c = ServerConfig.load(this)
+        serverName.text = if (c.configured) c.label else getString(R.string.not_configured)
+        val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
+        val last = p.getLong("last_${c.id}", 0)
+        if (last == 0L) {
+            numbers?.setText(R.string.status_never)
+            updated?.text = ""
+        } else {
+            numbers?.text = getString(R.string.home_stats_numbers,
+                p.getInt("channels_${c.id}", 0), p.getInt("events_${c.id}", 0),
+                p.getInt("recordings_${c.id}", 0))
+            updated?.text = DateUtils.getRelativeTimeSpanString(last)
+        }
+    }
+
+    /** The same server data across homes; only the focused surface matches each theme. */
+    private fun homeServerRow(parent: LinearLayout): View {
+        val row = LayoutInflater.from(this).inflate(R.layout.server_row, parent, false)
+        val background = when (Look.homeStyle(this).key) {
+            "minimal" -> R.drawable.minimal_server_row
+            "sharp", "broadcast", "multiview", "matrix" -> R.drawable.sharp_server_row
+            "studio" -> R.drawable.studio_tile_bg
+            "netflix" -> R.drawable.cinema_server_row
+            else -> R.drawable.server_row
+        }
+        row.setBackgroundResource(background)
+        return row
     }
 
     /** One row per server: dot (green answers, red unreachable), name · address, synced data. */
     private fun renderServers(all: List<ServerConfig>) {
-        val box = findViewById<LinearLayout>(R.id.server_list)
+        val box = findViewById<LinearLayout>(R.id.server_list) ?: return
         val focusedId = box.findFocus()?.tag as? String
         box.removeAllViews()
         val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
         val active = ServerConfig.activeId(this)
         if (all.isEmpty()) {
-            val v = LayoutInflater.from(this).inflate(R.layout.server_row, box, false)
+            val v = homeServerRow(box)
             v.findViewById<TextView>(R.id.r_name).text = getString(R.string.not_configured)
             v.findViewById<TextView>(R.id.r_line).text = getString(R.string.add_server)
             v.setOnClickListener { startActivity(Intent(this, SetupActivity::class.java)) }
@@ -228,7 +313,7 @@ class MainActivity : LookActivity() {
             return
         }
         for (c in all) {
-            val v = LayoutInflater.from(this).inflate(R.layout.server_row, box, false)
+            val v = homeServerRow(box)
             v.tag = c.id
             v.findViewById<TextView>(R.id.r_name).text =
                 listOf(c.label, c.host, "HTSP ${c.htspPort}").distinct().joinToString("  ·  ")
@@ -268,6 +353,9 @@ class MainActivity : LookActivity() {
                     nowError = null
                     fetchedAt = 0
                     renderServers(ServerConfig.all(this))
+                    showStudioStats()
+                    // Put the newly selected server into the two visible preview slots.
+                    homePreviews?.start()
                     loadNowOn()
                 }
             }

@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#1c211e"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/hint_bar" android:orientation="vertical" android:paddingStart="36dp" android:paddingTop="12dp" android:paddingEnd="36dp" android:paddingBottom="14dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.13" android:text="@string/keys_title" android:textAllCaps="true" android:textColor="@color/muted" android:textSize="9sp" android:fontFamily="sans-serif-medium"/>
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:focusable="false" android:scrollbars="none">
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+          <LinearLayout android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="24dp" android:background="@drawable/keycap" android:gravity="center" android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="6dp">
+            <ImageView android:layout_width="12dp" android:layout_height="12dp" android:contentDescription="@null" android:src="@drawable/ic_chev_up"/>
+            <ImageView android:layout_width="12dp" android:layout_height="12dp" android:contentDescription="@null" android:src="@drawable/ic_chev_down"/>
+          </LinearLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_channel" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <TextView android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="24dp" android:background="@drawable/keycap" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="OK" android:textColor="@color/text" android:textSize="10sp" android:textStyle="bold"/>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_list" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <LinearLayout android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="24dp" android:background="@drawable/keycap" android:gravity="center" android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="6dp">
+            <ImageView android:layout_width="12dp" android:layout_height="12dp" android:contentDescription="@null" android:src="@drawable/ic_chev_left"/>
+          </LinearLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_osd" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <LinearLayout android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="24dp" android:background="@drawable/keycap" android:gravity="center" android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="6dp">
+            <ImageView android:layout_width="12dp" android:layout_height="12dp" android:contentDescription="@null" android:src="@drawable/ic_chev_right"/>
+          </LinearLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_guide" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <TextView android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="24dp" android:background="@drawable/keycap" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="0–9" android:textColor="@color/text" android:textSize="10sp" android:textStyle="bold"/>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_number" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <FrameLayout android:layout_width="24dp" android:layout_height="22dp" android:background="@drawable/keycap">
+            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="center" android:background="@drawable/dot" android:backgroundTint="#e25b45"/>
+          </FrameLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_record" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <FrameLayout android:layout_width="24dp" android:layout_height="22dp" android:background="@drawable/keycap">
+            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="center" android:background="@drawable/dot" android:backgroundTint="#5aa05a"/>
+          </FrameLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_audio" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <FrameLayout android:layout_width="24dp" android:layout_height="22dp" android:background="@drawable/keycap">
+            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="center" android:background="@drawable/dot" android:backgroundTint="#e6c84a"/>
+          </FrameLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_subtitles" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+          <FrameLayout android:layout_width="24dp" android:layout_height="22dp" android:background="@drawable/keycap">
+            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_gravity="center" android:background="@drawable/dot" android:backgroundTint="#5b8cff"/>
+          </FrameLayout>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:singleLine="true" android:text="@string/key_card" android:textColor="#a3aca5" android:textSize="11sp"/>
+        </LinearLayout>
+      </LinearLayout>
+    </HorizontalScrollView>
+  </LinearLayout>
+</LinearLayout>

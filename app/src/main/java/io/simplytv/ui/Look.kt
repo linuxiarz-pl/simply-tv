@@ -28,6 +28,29 @@ object Look {
     )
     val SCALES = intArrayOf(70, 80, 90, 100, 110)
 
+    class HomeStyle(val key: String, val name: Int, val layout: Int)
+
+    // New installations use a compact DVB tuner home; never overwrite an explicit choice.
+    val HOME_STYLES = listOf(
+        HomeStyle("broadcast", R.string.style_broadcast, R.layout.activity_main_broadcast),
+        HomeStyle("multiview", R.string.style_multiview, R.layout.activity_main_multiview),
+        HomeStyle("minimal", R.string.style_minimal, R.layout.activity_main_minimal),
+        HomeStyle("rounded", R.string.style_rounded, R.layout.activity_main),
+        HomeStyle("horizon", R.string.style_horizon, R.layout.activity_main_horizon),
+        HomeStyle("studio", R.string.style_studio, R.layout.activity_main_studio),
+        HomeStyle("matrix", R.string.style_matrix, R.layout.activity_main_matrix),
+        HomeStyle("youtube", R.string.style_youtube, R.layout.activity_main_youtube),
+        HomeStyle("netflix", R.string.style_netflix, R.layout.activity_main_netflix),
+        HomeStyle("sharp", R.string.style_sharp, R.layout.activity_main_sharp),
+    )
+
+    fun homeStyle(ctx: Context): HomeStyle {
+        val k = p(ctx).getString("home_style", "broadcast")
+        return HOME_STYLES.firstOrNull { it.key == k } ?: HOME_STYLES[0]
+    }
+
+    fun setHomeStyle(ctx: Context, s: HomeStyle) = p(ctx).edit().putString("home_style", s.key).apply()
+
     /** Interface language: "" follows the system, otherwise a language code. */
     val LANGUAGES = listOf("" to R.string.lang_system, "pl" to R.string.lang_pl, "en" to R.string.lang_en)
 
@@ -49,7 +72,7 @@ object Look {
     fun setScale(ctx: Context, v: Int) = p(ctx).edit().putInt("ui_scale", v).apply()
 
     /** Identifies the current look, so open screens can notice a change and rebuild. */
-    fun signature(ctx: Context) = accent(ctx).key + "/" + scale(ctx) + "/" + language(ctx)
+    fun signature(ctx: Context) = accent(ctx).key + "/" + scale(ctx) + "/" + language(ctx) + "/" + homeStyle(ctx).key
 
     /** Accent colour from the activity theme (for views that draw by hand). */
     fun color(ctx: Context): Int {

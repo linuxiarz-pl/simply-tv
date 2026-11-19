@@ -105,3 +105,25 @@ Ręcznie:
 2. *Połącz i wczytaj kanały* – kanały, logotypy i program trafiają do telewizora.
 3. Otwórz aplikację TV (Sony: przycisk *TV* / Wejścia) i wybierz źródło **simply-tv**. Kanał
    +/−, numery i przycisk przewodnika działają jak przy wbudowanym tunerze.
+
+## Spójne motywy ekranu startowego
+
+Motywy **OLED Minimal, YouTube TV, Netflix, Modern Edge, Broadcast STB i Horizon** korzystają ze wspólnych nagłówków, sekcji serwerów oraz legendy pilota. Każdy ma czytelne ikony z motywu klasycznego, ten sam zestaw działań i dynamiczne dane programu/nagrań. Usunięto fikcyjne informacje o połączeniu i duże puste panele; serwery można przewijać. Kształt obramowań serwerów i synchronizacji dopasowuje się do motywu.
+
+Sprawdzenie spójności zasobów bez SDK: `python3 scripts/check-home-layouts.py`. Kompilacja i sprawdzenie fokusu na TV nadal są zalecane.
+
+## Motywy i podgląd na żywo (0.13.0)
+
+* **Domyślny motyw: Tuner DVB (Broadcast STB).** Wcześniej wybrany motyw pozostaje bez zmian. Motywy można wybierać z listy w *Ustawienia → Styl ekranu głównego*.
+* **DVB Multi-view:** dwa wyciszone podglądy **prawdziwych strumieni** z dwóch różnych serwerów (lub jeden podgląd i kafelek dodawania drugiego serwera). Każdy podgląd wyświetla ostatnio oglądany kanał danego serwera, a jeśli go nie ma – pierwszy dostępny kanał. OK na kafelku wybiera serwer i otwiera pełny ekran na tym kanale. Jeśli dodano więcej niż dwa serwery, pokazywany jest aktywny i następny z listy.
+* **Horizon:** osobna kompozycja dwukolumnowa – duża karta oglądania po lewej, serwery po prawej, skróty w jednym dolnym rzędzie. Nie jest kopią motywu klasycznego.
+* **Studio Desk:** odtwarzacz i serwery po lewej, kompaktowe sterowanie 2×2 i **rzeczywiste dane ostatniej synchronizacji** aktywnego serwera po prawej.
+* **Channel Matrix:** duży kafel oglądania, cztery skróty w siatce 2×2 i przewijana lista serwerów.
+
+**Ważne:** Multi-view uruchamia osobny Media3/ExoPlayer dla każdego podglądu (maksymalnie dwa), bez tunelowania i bez dekodowania dźwięku. Obraz zależy od możliwości dekoderów sprzętowych, formatów kanałów, przepustowości sieci i serwerów. Na słabszym Android TV jeden lub oba podglądy mogą się nie uruchomić – zamiast pustego miejsca pojawia się informacja; OK wciąż otwiera zwykły odtwarzacz. Podglądy są **zwalniane po opuszczeniu ekranu startowego**. Można je wyłączyć w *Ustawienia → Podgląd na żywo*.
+
+Weryfikacja: `python3 scripts/check-home-layouts.py`. Testy XML nie zastępują kompilacji i sprawdzenia na prawdziwym urządzeniu (zwłaszcza dwóch dekoderów jednocześnie).
+
+## Poprawki wyświetlania (0.13.1)
+
+Wybór motywu ma teraz przewijaną listę i **zawsze widoczny przycisk Anuluj**. W DVB Multi-view poszerzono panel skrótów, poprawiono odstępy oraz teksty w wierszach EPG, nagrań, TV i ustawień, tak aby nie nachodziły na siebie. Uporządkowano także kompaktowy przycisk oglądania. Na niższych rozdzielczościach podglądy są niższe, a dodatkowe opisy skrótów ukrywane, żeby zachować miejsce na listę serwerów. Obsługa pilotem i dwa jednoczesne podglądy pozostają bez zmian.

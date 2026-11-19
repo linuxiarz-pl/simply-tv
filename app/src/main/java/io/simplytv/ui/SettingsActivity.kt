@@ -2,12 +2,18 @@ package io.simplytv.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import io.simplytv.AutoStart
@@ -66,6 +72,12 @@ class SettingsActivity : LookActivity() {
         }
 
         section(R.string.set_sec_look)
+        row(
+            R.drawable.ic_tv, getString(R.string.set_home_style), getString(R.string.set_home_style_desc),
+            value = { getString(Look.homeStyle(this).name) to null },
+        ) { showHomeStylePicker() }
+        toggle(R.drawable.ic_tv, R.string.set_previews_enabled,
+            R.string.set_previews_enabled_desc, "home_live_previews", true)
         row(
             R.drawable.ic_settings, getString(R.string.set_accent), getString(R.string.set_accent_desc),
             value = { getString(Look.accent(this).name) to null },
@@ -129,6 +141,98 @@ class SettingsActivity : LookActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("focus", rows.indexOfChild(rows.findFocus()?.let { f -> generateSequence(f) { it.parent as? View }.firstOrNull { it.parent === rows } }))
     }
+
+    /**
+     * The stock AlertDialog single-choice list can push its negative button outside the
+     * visible TV area when the user has many home styles or a larger interface scale.
+     * Only the list scrolls; the title and Cancel button stay in a fixed footer.
+     */
+    private fun showHomeStylePicker() {
+        val styles = Look.HOME_STYLES
+        val current = styles.indexOfFirst { it.key == Look.homeStyle(this).key }.coerceAtLeast(0)
+        val dialog = Dialog(this, android.R.style.Theme_Material_Dialog_Alert)
+
+        val heading = TextView(this).apply {
+            setText(R.string.set_home_style)
+            setTextAppearance(android.R.style.TextAppearance_Material_Title)
+            setPadding(dp(8), dp(4), dp(8), dp(12))
+        }
+        val list = ListView(this).apply {
+            id = View.generateViewId()
+            choiceMode = ListView.CHOICE_MODE_SINGLE
+            adapter = ArrayAdapter(
+                this@SettingsActivity,
+                android.R.layout.simple_list_item_single_choice,
+                styles.map { getString(it.name) },
+            )
+            setItemChecked(current, true)
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            setOnItemClickListener { _, _, position, _ ->
+                dialog.dismiss()
+                if (position != current) {
+                    Look.setHomeStyle(this@SettingsActivity, styles[position])
+                    rebuild()
+                }
+            }
+        }
+        val cancel = Button(this).apply {
+            id = View.generateViewId()
+            setText(R.string.cancel)
+            minWidth = dp(112)
+            minHeight = dp(48)
+            setOnClickListener { dialog.dismiss() }
+        }
+        // Let DPAD_DOWN reach Cancel after the final list item, and DPAD_UP return.
+        list.nextFocusDownId = cancel.id
+        cancel.nextFocusUpId = list.id
+        val footer = LinearLayout(this).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(8), dp(4), 0)
+            addView(cancel, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(heading, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+            // ListView gets only the remaining height; never measure it at full content height.
+            addView(list, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ))
+            addView(View(this@SettingsActivity).apply {
+                setBackgroundColor(getColor(R.color.line))
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(1),
+            ))
+            addView(footer, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+
+        dialog.setContentView(panel)
+        dialog.show()
+        val display = resources.displayMetrics
+        // Size against actual pixels, not a fixed number of visible rows: TV UI scales vary.
+        val width = minOf((display.widthPixels * 0.86f).toInt(), dp(680))
+        val height = minOf((display.heightPixels * 0.82f).toInt(), dp(610))
+        dialog.window?.setLayout(width, height)
+        list.post {
+            list.setSelection(current)
+            list.requestFocus()
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     /** Applies a new look right away; the focus stays on the changed row. */
     private fun rebuild() = recreate()
