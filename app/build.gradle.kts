@@ -20,8 +20,8 @@ android {
         applicationId = "io.simplytv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.13.1"
+        versionCode = 26
+        versionName = "0.14.3"
     }
 
     signingConfigs {

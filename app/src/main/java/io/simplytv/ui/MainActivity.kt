@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
+import android.view.KeyEvent
 import android.view.View
 import android.view.LayoutInflater
 import android.widget.LinearLayout
@@ -32,7 +33,11 @@ import kotlin.concurrent.thread
  */
 class MainActivity : LookActivity() {
     private var askedSetup = false
-    private var homePreviews: HomePreviews? = null
+    /** Live parts of the selected home style (previews, lineups); empty for static styles. */
+    private val features = ArrayList<HomeFeature>()
+
+    /** Layout shown: the chosen style, or Standard when the active server cannot show it. */
+    private var style = 0
     private val main = Handler(Looper.getMainLooper())
     private val time = DateFormat.getTimeInstance(DateFormat.SHORT)
 
@@ -63,21 +68,19 @@ class MainActivity : LookActivity() {
             }
             // is each server there? every minute while this screen is open
             if (System.currentTimeMillis() - checkedAt > 60_000) checkServers()
+            features.forEach { it.tick() }
             main.postDelayed(this, 15_000)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(Look.homeStyle(this).layout)
+        style = Look.homeStyle(this).layout
+        setContentView(style)
         fitMultiviewOnSmallScreens()
-        findViewById<LinearLayout>(R.id.preview_grid)?.let { homePreviews = HomePreviews(this, it) }
         // Shared home controls take the corner treatment of the selected style.
         val syncBackground = when (Look.homeStyle(this).key) {
-            "minimal" -> R.drawable.minimal_tile_bg
-            "sharp", "broadcast", "multiview", "matrix" -> R.drawable.sharp_tile_bg
-            "studio" -> R.drawable.studio_tile_bg
-            "netflix" -> R.drawable.cinema_tile_bg
+            "broadcast", "multiview" -> R.drawable.sharp_tile_bg
             else -> R.drawable.small_button
         }
         findViewById<View>(R.id.sync)?.setBackgroundResource(syncBackground)
@@ -90,9 +93,40 @@ class MainActivity : LookActivity() {
             SyncWorker.now(this)
             Toast.makeText(this, R.string.sync_started, Toast.LENGTH_SHORT).show()
         }
+        findViewById<View>(R.id.server_pill)?.setOnClickListener { nextServer() }
         AutoStart.apply(this)
         SyncWorker.schedule(this)
         findViewById<View>(R.id.live)?.requestFocus()
+        // after the shared listeners: a feature may take over OK on its own views
+        findViewById<LinearLayout>(R.id.preview_grid)?.let { features.add(HomePreviews(this, it)) }
+        if (findViewById<View>(R.id.cinema_player) != null) features.add(CinemaHome(this))
+        if (findViewById<View>(R.id.surf_list) != null) features.add(SurfHome(this))
+        if (findViewById<View>(R.id.wall_grid) != null) features.add(WallHome(this))
+        if (findViewById<View>(R.id.amb_player) != null) features.add(AmbientHome(this))
+    }
+
+    /** CH+ / CH- (PAGE and media next/previous on remotes without them) zap the live previews. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val delta = HomeFeature.channelDelta(keyCode)
+        if (delta != 0 && features.any { it.zap(currentFocus, delta) }) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    /** Server pill of the full-screen styles: OK switches to the next server. */
+    private fun nextServer() {
+        val all = ServerConfig.all(this).filter { it.configured }
+        if (all.size < 2) {
+            startActivity(Intent(this, ServersActivity::class.java))
+            return
+        }
+        val i = all.indexOfFirst { it.id == ServerConfig.activeId(this) }
+        switchServer(all[(i + 1) % all.size])
+    }
+
+    private fun showServerPill() {
+        val pill = findViewById<TextView>(R.id.server_pill_name) ?: return
+        val c = ServerConfig.load(this)
+        pill.text = if (c.configured) c.label else getString(R.string.not_configured)
     }
 
     /**
@@ -133,7 +167,7 @@ class MainActivity : LookActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
         }
         showServer()
-        homePreviews?.start()
+        features.forEach { it.start() }
         // back from the player or another server: what is on may have changed
         fetchedAt = 0
         checkedAt = 0
@@ -142,13 +176,13 @@ class MainActivity : LookActivity() {
     }
 
     override fun onPause() {
-        homePreviews?.stop()
+        features.forEach { it.stop() }
         main.removeCallbacks(tick)
         super.onPause()
     }
 
     override fun onDestroy() {
-        homePreviews?.close()
+        features.forEach { it.close() }
         super.onDestroy()
     }
 
@@ -260,37 +294,14 @@ class MainActivity : LookActivity() {
         findViewById<TextView>(R.id.watch_sub)?.text = getString(R.string.sub_tv_app)
         findViewById<TextView>(R.id.settings_sub)?.text = getString(R.string.sub_settings)
         renderServers(ServerConfig.all(this))
-        showStudioStats()
-    }
-
-    /** Synchronized, real server metadata; shown only by the Studio Desk layout. */
-    private fun showStudioStats() {
-        val serverName = findViewById<TextView>(R.id.home_stats_server) ?: return
-        val numbers = findViewById<TextView>(R.id.home_stats_numbers)
-        val updated = findViewById<TextView>(R.id.home_stats_updated)
-        val c = ServerConfig.load(this)
-        serverName.text = if (c.configured) c.label else getString(R.string.not_configured)
-        val p = getSharedPreferences("sync", Context.MODE_PRIVATE)
-        val last = p.getLong("last_${c.id}", 0)
-        if (last == 0L) {
-            numbers?.setText(R.string.status_never)
-            updated?.text = ""
-        } else {
-            numbers?.text = getString(R.string.home_stats_numbers,
-                p.getInt("channels_${c.id}", 0), p.getInt("events_${c.id}", 0),
-                p.getInt("recordings_${c.id}", 0))
-            updated?.text = DateUtils.getRelativeTimeSpanString(last)
-        }
+        showServerPill()
     }
 
     /** The same server data across homes; only the focused surface matches each theme. */
     private fun homeServerRow(parent: LinearLayout): View {
         val row = LayoutInflater.from(this).inflate(R.layout.server_row, parent, false)
         val background = when (Look.homeStyle(this).key) {
-            "minimal" -> R.drawable.minimal_server_row
-            "sharp", "broadcast", "multiview", "matrix" -> R.drawable.sharp_server_row
-            "studio" -> R.drawable.studio_tile_bg
-            "netflix" -> R.drawable.cinema_server_row
+            "broadcast", "multiview" -> R.drawable.sharp_server_row
             else -> R.drawable.server_row
         }
         row.setBackgroundResource(background)
@@ -344,24 +355,29 @@ class MainActivity : LookActivity() {
             v.findViewById<View>(R.id.r_dot).backgroundTintList = ColorStateList.valueOf(getColor(color))
             v.findViewById<View>(R.id.r_active).visibility = if (c.id == active) View.VISIBLE else View.GONE
             // OK: this server for the player, guide and recordings
-            v.setOnClickListener {
-                if (c.id != ServerConfig.activeId(this)) {
-                    ServerConfig.setActive(this, c.id)
-                    Toast.makeText(this, getString(R.string.server_switched, c.label), Toast.LENGTH_SHORT).show()
-                    nowOn = null
-                    channelLabel = null
-                    nowError = null
-                    fetchedAt = 0
-                    renderServers(ServerConfig.all(this))
-                    showStudioStats()
-                    // Put the newly selected server into the two visible preview slots.
-                    homePreviews?.start()
-                    loadNowOn()
-                }
-            }
+            v.setOnClickListener { if (c.id != ServerConfig.activeId(this)) switchServer(c) }
             box.addView(v)
             if (c.id == focusedId) v.requestFocus()
         }
+    }
+
+    /** Makes [c] the active server and restarts what the home shows for it. */
+    private fun switchServer(c: ServerConfig) {
+        ServerConfig.setActive(this, c.id)
+        Toast.makeText(this, getString(R.string.server_switched, c.label), Toast.LENGTH_SHORT).show()
+        // simply-dvb <-> tvheadend: the style shown may change with the server
+        if (Look.homeStyle(this).layout != style) {
+            recreate()
+            return
+        }
+        nowOn = null
+        channelLabel = null
+        nowError = null
+        fetchedAt = 0
+        renderServers(ServerConfig.all(this))
+        showServerPill()
+        features.forEach { it.start() }
+        loadNowOn()
     }
 
     /** Asks every server whether it is there (tvheadend-compatible /api/serverinfo). */
@@ -380,7 +396,13 @@ class MainActivity : LookActivity() {
                     ok = false
                     info = e.message ?: e.toString()
                 }
+                // servers added before 0.14.2: learn whether this is simply-dvb or tvheadend
+                val kindChanged = ok && ServerConfig.setKind(this, c.id, ServerConfig.kindOf("", info))
                 main.post {
+                    if (kindChanged && !isFinishing && Look.homeStyle(this).layout != style) {
+                        recreate()
+                        return@post
+                    }
                     online[c.id] = ok
                     onlineInfo[c.id] = info
                     if (!isFinishing) renderServers(ServerConfig.all(this))

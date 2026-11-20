@@ -106,23 +106,35 @@ Ręcznie:
 3. Otwórz aplikację TV (Sony: przycisk *TV* / Wejścia) i wybierz źródło **simply-tv**. Kanał
    +/−, numery i przycisk przewodnika działają jak przy wbudowanym tunerze.
 
-## Spójne motywy ekranu startowego
+## Style ekranu głównego (0.14.0–3)
 
-Motywy **OLED Minimal, YouTube TV, Netflix, Modern Edge, Broadcast STB i Horizon** korzystają ze wspólnych nagłówków, sekcji serwerów oraz legendy pilota. Każdy ma czytelne ikony z motywu klasycznego, ten sam zestaw działań i dynamiczne dane programu/nagrań. Usunięto fikcyjne informacje o połączeniu i duże puste panele; serwery można przewijać. Kształt obramowań serwerów i synchronizacji dopasowuje się do motywu.
+*Ustawienia → Styl ekranu głównego* to jedenaście różnych stylów, każdy z jednozdaniowym opisem; style z obrazem na żywo mają oznaczenie **WIDEO NA ŻYWO**. Style, które różniły się tylko zaokrągleniem rogów (Zaokrąglony, Kanciasty, Siatka kanałów, Netflix, YouTube TV), zostały scalone, a Studio i Horizon usunięte – wcześniejszy wybór automatycznie przechodzi na najbliższy odpowiednik (Zaokrąglony, Studio i Horizon stają się Standardem).
 
-Sprawdzenie spójności zasobów bez SDK: `python3 scripts/check-home-layouts.py`. Kompilacja i sprawdzenie fokusu na TV nadal są zalecane.
+| Styl | Co to jest |
+| --- | --- |
+| **Standard** (domyślny) | pierwotny zaokrąglony ekran: duży panel „Oglądaj TV”, cztery kafelki skrótów, serwery i klawisze pilota |
+| **Tuner DVB** | duży panel „Oglądaj TV” z kolumną skrótów, kanciasty wygląd dekodera |
+| **Multi-view DVB** · na żywo | dwa wyciszone okna na żywo. Przy dwóch i więcej serwerach – serwer w każdym oknie; przy **jednym serwerze – dwa różne kanały** z niego. **CH+ / CH−** zmienia kanał w zaznaczonym oknie (wybór jest zapamiętywany dla każdego okna), OK otwiera pełny ekran |
+| **Przegląd kanałów** · na żywo | po lewej lista kanałów z „teraz i potem” i postępem, po prawej **podgląd na żywo podświetlonego kanału** z tytułem, opisem i tym, co dalej. Góra/dół przegląda, OK ogląda, CH± działa z każdego miejsca |
+| **Kino na żywo** · na żywo | ostatni kanał gra **wyciszony w tle całego ekranu**, tytuł audycji na obrazie, półprzezroczysta półka skrótów. CH± zmienia kanał w tle, OK go ogląda |
+| **Ściana kanałów** | każdy kanał jako karta: co teraz, postęp, co potem, kropki „na antenie” i „nagrywanie” |
+| **Boczny pasek** | nawigacja w pasku po lewej, odtwarzacz i serwery po prawej |
+| **OLED Minimal** | czysta czerń, duży cienki zegar i same napisy – nic nie świeci w spoczynku |
+| **OLED Ambient** · na żywo | wygaszacz: ogromny cienki zegar na tle kanału – **przyciemnionego, rozmytego (Android 12+) i powoli przybliżanego**, brzegi przechodzą w głęboką czerń |
+| **OLED Okno** · na żywo | czarny ekran z zegarem i napisami; jedno małe zaokrąglone okno na żywo w **powoli „oddychającej” poświacie** |
+| **OLED Orbita** · na żywo | kanał w **świecącym kole** między godziną a audycją, reszta czarna |
 
-## Motywy i podgląd na żywo (0.13.0)
+Style OLED płynnie wyświetlają obraz po pierwszej klatce (i wygaszają go przy zmianie CH+/CH−), a co minutę przesuwają zawartość o kilka dp, żeby nic nie świeciło stale w tych samych pikselach.
 
-* **Domyślny motyw: Tuner DVB (Broadcast STB).** Wcześniej wybrany motyw pozostaje bez zmian. Motywy można wybierać z listy w *Ustawienia → Styl ekranu głównego*.
-* **DVB Multi-view:** dwa wyciszone podglądy **prawdziwych strumieni** z dwóch różnych serwerów (lub jeden podgląd i kafelek dodawania drugiego serwera). Każdy podgląd wyświetla ostatnio oglądany kanał danego serwera, a jeśli go nie ma – pierwszy dostępny kanał. OK na kafelku wybiera serwer i otwiera pełny ekran na tym kanale. Jeśli dodano więcej niż dwa serwery, pokazywany jest aktywny i następny z listy.
-* **Horizon:** osobna kompozycja dwukolumnowa – duża karta oglądania po lewej, serwery po prawej, skróty w jednym dolnym rzędzie. Nie jest kopią motywu klasycznego.
-* **Studio Desk:** odtwarzacz i serwery po lewej, kompaktowe sterowanie 2×2 i **rzeczywiste dane ostatniej synchronizacji** aktywnego serwera po prawej.
-* **Channel Matrix:** duży kafel oglądania, cztery skróty w siatce 2×2 i przewijana lista serwerów.
+Przegląd kanałów, Kino na żywo, Ściana kanałów i style OLED mają zamiast listy serwerów **przycisk serwera**: OK przełącza na następny serwer (albo otwiera listę serwerów, gdy jest tylko jeden).
 
-**Ważne:** Multi-view uruchamia osobny Media3/ExoPlayer dla każdego podglądu (maksymalnie dwa), bez tunelowania i bez dekodowania dźwięku. Obraz zależy od możliwości dekoderów sprzętowych, formatów kanałów, przepustowości sieci i serwerów. Na słabszym Android TV jeden lub oba podglądy mogą się nie uruchomić – zamiast pustego miejsca pojawia się informacja; OK wciąż otwiera zwykły odtwarzacz. Podglądy są **zwalniane po opuszczeniu ekranu startowego**. Można je wyłączyć w *Ustawienia → Podgląd na żywo*.
+**Serwery tvheadend (0.14.2).** Przy dodawaniu serwera aplikacja rozpoznaje jego oprogramowanie z powitania HTSP (simply-dvb przedstawia się jako `servername = simply-dvb`); serwery dodane wcześniej są rozpoznawane na ekranie startowym z `/api/serverinfo`. Gdy aktywny serwer to **tvheadend**, style oparte na API simply-dvb – Przegląd kanałów, Kino na żywo, Ściana kanałów oraz OLED Ambient / Okno / Orbita – są na liście wyszarzone (*wymaga simply-dvb*), a ekran startowy pokazuje **Standard**. Standard, Tuner DVB, Multi-view DVB, Boczny pasek i OLED Minimal działają z oboma. Wybór jest zapamiętany: po przełączeniu z powrotem na serwer simply-dvb wraca.
 
-Weryfikacja: `python3 scripts/check-home-layouts.py`. Testy XML nie zastępują kompilacji i sprawdzenia na prawdziwym urządzeniu (zwłaszcza dwóch dekoderów jednocześnie).
+**Dane kanałów.** simply-dvb 0.1.24+ podaje wszystko jednym zapytaniem (`/api/simply/lineup`: teraz/potem dla każdego kanału, czy multipleks kanału jest już dostrojony – zielona kropka, podgląd nie zajmie dodatkowego tunera – nagrania i wolne tunery). Ze zwykłym tvheadendem aplikacja bierze listę kanałów z HTSP i `/api/epg/events/grid?mode=now` (bez „potem”, „na antenie” i tunerów).
+
+**Ograniczenia urządzenia.** Style na żywo używają osobnych odtwarzaczy Media3 bez tunelowania i bez dźwięku (Multi-view dwa, pozostałe style na żywo jeden). Jednoczesne odtwarzanie zależy od dekoderów sprzętowych, formatów, wolnych tunerów i sieci. Okno, które nie może grać, pokazuje komunikat, a OK nadal otwiera zwykły odtwarzacz. Odtwarzacze podglądu są **zwalniane po opuszczeniu ekranu startowego**; szybkie naciśnięcia CH± są grupowane, strumień rusza, gdy pilot się zatrzyma. Wideo można wyłączyć w *Ustawienia → Wideo na żywo na ekranie głównym*. Style z jednym strumieniem (Przegląd kanałów, Kino na żywo, OLED Ambient / Okno / Orbita) mogą też grać jego dźwięk: *Ustawienia → Dźwięk w pojedynczym podglądzie* (domyślnie wyłączone; Multi-view zawsze jest wyciszony).
+
+Sprawdzenie bez SDK: `python3 scripts/check-home-layouts.py`; testy: `gradle :app:testDebugUnitTest`. Fokus i dwa dekodery jednocześnie warto sprawdzić na prawdziwym TV.
 
 ## Poprawki wyświetlania (0.13.1)
 

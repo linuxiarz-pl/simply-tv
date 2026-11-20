@@ -121,23 +121,35 @@ scripts/     build-apk.sh, install-tv.sh, docker/android.Dockerfile
 Tests: `gradle :app:testDebugUnitTest` (HTSMSG codec); with
 `SIMPLYTV_TEST_HOST=<server> SIMPLYTV_TEST_PORT=9982` also against a running server.
 
-## Consistent home layouts
+## Home screen styles (0.14.0–0.14.3)
 
-The **OLED Minimal, YouTube TV, Netflix, Modern Edge, Broadcast STB and Horizon** home styles now share the classic layout's header, server section and remote legend. All have consistent icons, the same focusable actions and live programme/recording data. Static connection claims and oversized empty panels were removed; server lists scroll. Server and sync focus outlines match the selected style.
+*Settings → Home screen style* lists eleven distinct styles, each with a one-line description; styles that open live video are tagged **LIVE VIDEO**. Styles that only differed in corner radius (Classic Rounded, Modern Edge, Channel Matrix, Netflix, YouTube TV) were merged, and Studio Desk and Horizon Strip were removed – an earlier choice moves to its closest successor automatically (Classic Rounded, Studio Desk and Horizon become Standard).
 
-Static resource checks (no Android SDK required): `python3 scripts/check-home-layouts.py`. Still build and verify focus navigation on Android TV.
+| Style | What it is |
+| --- | --- |
+| **Standard** (default) | the original rounded home: big “Watch TV” panel, four shortcut tiles, servers and the remote keys |
+| **Broadcast STB** | big “Watch TV” panel with a shortcut column, square set-top-box look |
+| **DVB Multi-view** · live | two muted live windows. With two or more servers one server per window; with a **single server two different channels** of it. **CH+ / CH−** changes the channel of the focused window (the choice is remembered per window), OK opens it full screen |
+| **Channel Surf** · live | channel list with now/next and progress on the left, a **live preview of the highlighted channel** on the right with the programme, its description and what follows. Up/down browses, OK watches, CH± works from anywhere |
+| **Cinema Live** · live | the last channel plays **muted behind the whole screen**; programme title over it, translucent shortcut shelf. CH± changes the backdrop channel, OK watches it |
+| **Channel Wall** | every channel as a card: now, progress, next, on-air and recording dots |
+| **Side Rail** | navigation rail on the left, player and servers on the right |
+| **OLED Minimal** | pure black, a large thin clock and plain text links – nothing lit when idle |
+| **OLED Ambient** · live | a screensaver: huge thin clock over the channel playing **dimmed, softened (blur on Android 12+) and slowly zooming**, edges fading to true black |
+| **OLED Window** · live | black screen with the clock and plain links; one small rounded live window in a **slowly breathing accent halo** |
+| **OLED Orbit** · live | the channel inside a **glowing circle** between the time and the programme, everything else black |
 
-## Home themes and DVB Multi-view (0.13.0)
+The OLED styles fade the picture in once the first frame arrives (and out while CH+/CH− switches), and every minute shift their content by a few dp so nothing stays lit on the same pixels.
 
-* **Default: Broadcast STB** on new installs, without overwriting a previously selected theme. Choose directly from the list in *Settings → Home screen style*.
-* **DVB Multi-view:** up to two muted **real live streams** from separate servers. Each uses that server's last channel or the first available channel. Press OK on a preview to switch servers and watch the same channel full-screen. With a single server, the second tile offers server management; with more than two, the active server and the first other server are shown.
-* **Horizon:** a distinct two-column workspace (large live panel and servers side by side), with a compact shortcut rail below.
-* **Studio Desk:** player and servers on one side, 2×2 controls and **real last-sync counts** for the active server on the other.
-* **Channel Matrix:** one large channel tile, a 2×2 shortcut grid and the scrollable server list.
+Channel Surf, Cinema Live, Channel Wall and the OLED styles have a **server pill** instead of the server list: OK switches to the next server (or opens the server list when there is only one).
 
-**Device limits:** Multi-view uses up to two separate Media3/ExoPlayer instances, with audio tracks disabled and video tunneling disabled. Actual concurrent playback depends on hardware decoders, stream formats, server capacity and network throughput. If a device cannot decode both streams, the affected tile shows a message and can still be opened with OK in the normal player. All preview players are **released when the home screen leaves the foreground**. Disable it under *Settings → Live previews*.
+**tvheadend servers (0.14.2).** When a server is added the app recognises its software from the HTSP handshake (simply-dvb reports `servername = simply-dvb`); servers added earlier are recognised on the home screen from `/api/serverinfo`. While the active server is a **tvheadend**, the styles built on simply-dvb's lineup API – Channel Surf, Cinema Live, Channel Wall and OLED Ambient / Window / Orbit – are greyed out in the style list (*requires simply-dvb*) and the home shows **Standard** instead. Standard, Broadcast STB, DVB Multi-view, Side Rail and OLED Minimal work with both. Your choice is kept: switching back to a simply-dvb server shows it again.
 
-Static checks: `python3 scripts/check-home-layouts.py`. XML tests do not replace an Android build or on-device multi-decoder testing.
+**Lineup data.** simply-dvb 0.1.24+ answers the lineup in one request (`/api/simply/lineup`: now/next per channel, whether the channel's multiplex is already tuned – a green dot, previewing it costs no extra tuner – recordings and free tuners). With a plain tvheadend the app falls back to the HTSP channel list and `/api/epg/events/grid?mode=now` (no next programme, on-air or tuner data).
+
+**Device limits.** Live styles use separate, non-tunnelled Media3 players with audio disabled (Multi-view two, the other live styles one). Concurrent playback depends on hardware decoders, stream formats, free tuners and network. A window that cannot play shows a message and OK still opens the normal player. All preview players are **released when the home screen leaves the foreground**; quick CH± presses are debounced so the stream follows only when the remote rests. Turn live video off under *Settings → Live video on the home screen*. Styles with a single stream (Channel Surf, Cinema Live, OLED Ambient / Window / Orbit) can also play its sound: *Settings → Sound in single previews* (off by default; Multi-view always stays muted).
+
+Static checks (no Android SDK): `python3 scripts/check-home-layouts.py`; unit tests: `gradle :app:testDebugUnitTest`. Still verify focus navigation and multi-decoder playback on a real TV.
 
 ## Layout fixes (0.13.1)
 

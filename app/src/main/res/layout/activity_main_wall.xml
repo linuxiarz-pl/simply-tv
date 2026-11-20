@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Channel Wall: every channel as a card with what is on now, its progress and what follows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="#060807" android:paddingStart="30dp" android:paddingEnd="30dp" android:paddingTop="20dp" android:paddingBottom="14dp">
+    <include layout="@layout/home_header" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="12dp" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/live" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="8dp" android:paddingEnd="14dp">
+            <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/play_circle">
+                <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:src="@drawable/ic_play_solid" android:contentDescription="@null" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="9dp" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/watch_title" android:textColor="@color/text" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:singleLine="true" android:includeFontPadding="false" />
+                <TextView android:id="@+id/m_now" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:maxWidth="260dp" android:textColor="@color/muted" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/guide" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_guide" android:contentDescription="@null" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/guide_short" android:textColor="@color/text" android:textSize="12sp" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/recordings" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_recordings" android:contentDescription="@null" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/recordings" android:textColor="@color/text" android:textSize="12sp" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/watch" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_tv" android:contentDescription="@null" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/tv_app" android:textColor="@color/text" android:textSize="12sp" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/settings" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_settings" android:contentDescription="@null" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/settings" android:textColor="@color/text" android:textSize="12sp" android:singleLine="true" />
+        </LinearLayout>
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <LinearLayout android:id="@+id/server_pill" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/studio_tile_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="14dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_server" android:contentDescription="@null" />
+            <TextView android:id="@+id/server_pill_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxWidth="160dp" android:textColor="@color/text" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/home_wall_label" android:textColor="?attr/accent" android:textSize="10sp" android:letterSpacing="0.12" android:textStyle="bold" android:fontFamily="sans-serif-medium" />
+        <TextView android:id="@+id/wall_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="10sp" android:singleLine="true" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp">
+        <GridView android:id="@+id/wall_grid" android:layout_width="match_parent" android:layout_height="match_parent" android:numColumns="4" android:stretchMode="columnWidth" android:horizontalSpacing="10dp" android:verticalSpacing="10dp" android:listSelector="@drawable/list_focus_frame" android:drawSelectorOnTop="true" android:scrollbars="none" android:fadingEdgeLength="24dp" android:requiresFadingEdge="vertical" android:clipToPadding="false" android:padding="2dp" />
+        <TextView android:id="@+id/wall_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="@string/preview_loading" android:textColor="@color/muted" android:textSize="12sp" />
+    </FrameLayout>
+</LinearLayout>

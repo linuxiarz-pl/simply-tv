@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sharp 0px corners hero background for Modern Edge design -->
+<!-- Sharp 0px corners hero background (Broadcast, Multi-view and Channel Surf homes) -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape><solid android:color="?attr/accentBg" /><stroke android:width="2dp" android:color="?attr/accent" /><corners android:radius="0dp" /></shape>

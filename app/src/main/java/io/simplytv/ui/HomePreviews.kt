@@ -2,261 +2,161 @@ package io.simplytv.ui
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import io.simplytv.Prefs
 import io.simplytv.R
-import io.simplytv.Server
 import io.simplytv.ServerConfig
-import io.simplytv.htsp.HtsMsg
-import io.simplytv.player.Players
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
- * Silent, best-effort DVB preview of up to two distinct servers on the DVB Multi-view home.
+ * DVB Multi-view: two silent live windows. With two or more servers each window shows one
+ * server (the active one first); with a single server both show different channels of it.
+ * CH+ / CH- changes the channel of the focused window, OK opens it full screen.
  *
- * Each tile owns a separate, *non-tunnelled* ExoPlayer and a TextureView surface. Audio tracks
- * are disabled completely. We only allocate decoders while this Activity is in the foreground;
- * if a TV supports just one decoder, only the failed tile shows a fallback. A full-screen player
- * is still accessible by pressing OK on that tile.
+ * Each window owns a separate, non-tunnelled player on a TextureView, with audio disabled;
+ * decoders exist only while the home is in the foreground. If a TV has just one decoder,
+ * only the window that failed shows a fallback.
  */
-internal class HomePreviews(private val activity: MainActivity, private val grid: LinearLayout) {
-    private data class Channel(val id: Long, val number: Int, val name: String)
-
-    private class Tile(val server: ServerConfig?, val root: View) {
+internal class HomePreviews(private val activity: MainActivity, private val grid: LinearLayout) : HomeFeature {
+    private inner class Tile(val index: Int, val server: ServerConfig?, val root: View) {
         val playerView: PlayerView = root.findViewById(R.id.preview_player)
         val message: TextView = root.findViewById(R.id.preview_message)
         val badge: TextView = root.findViewById(R.id.preview_live_badge)
         val title: TextView = root.findViewById(R.id.preview_server_name)
-        val channel: TextView = root.findViewById(R.id.preview_channel)
+        val channelText: TextView = root.findViewById(R.id.preview_channel)
         val selected: TextView = root.findViewById(R.id.preview_selected)
-        var playing: ExoPlayer? = null
-        var target: Channel? = null
+        val zapHint: View = root.findViewById(R.id.preview_zap)
+        var channels: List<LineupChannel> = emptyList()
+        val preview = LivePreview(activity, playerView, { state, _ -> render(this, state) })
     }
 
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(2)
     private var generation = 0
-    private var showing = false
     private val tiles = ArrayList<Tile>(2)
 
-    /** Called on onResume; do not open any streams for other home themes. */
-    fun start() {
+    override fun start() {
         stop()
-        showing = true
         val token = generation
         val all = ServerConfig.all(activity).filter { it.configured }
-        activity.findViewById<TextView>(R.id.m_multiview_count)?.apply {
-            text = if (all.size > 2) activity.getString(R.string.preview_server_limit, all.size)
-                else activity.getString(R.string.home_multiview_hint)
-        }
         val active = ServerConfig.activeId(activity)
         val ordered = all.sortedWith(compareBy<ServerConfig> { if (it.id == active) 0 else 1 }
-            .thenBy { all.indexOf(it) }).take(2)
-        val enabled = Prefs.bool(activity, "home_live_previews", true)
+            .thenBy { all.indexOf(it) })
+        // one server: both windows show it (two channels); otherwise one server per window
+        val servers = if (ordered.size == 1) listOf(ordered[0], ordered[0]) else ordered.take(2)
+        activity.findViewById<TextView>(R.id.m_multiview_count)?.text = when {
+            all.size > 2 -> activity.getString(R.string.preview_server_limit, all.size)
+            all.size == 1 -> activity.getString(R.string.preview_one_server)
+            else -> activity.getString(R.string.home_multiview_hint)
+        }
 
         for (index in 0..1) {
-            val server = ordered.getOrNull(index)
+            val server = servers.getOrNull(index)
             val root = LayoutInflater.from(activity).inflate(R.layout.home_preview_card, grid, false)
             root.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 .apply { if (index > 0) marginStart = dp(9) }
-            val tile = Tile(server, root)
+            val tile = Tile(index, server, root)
             tiles.add(tile)
             grid.addView(root)
             if (server == null) {
                 tile.title.setText(if (all.isEmpty()) R.string.preview_no_server else R.string.preview_add_server)
-                tile.channel.setText(R.string.preview_add_server_hint)
+                tile.channelText.setText(R.string.preview_add_server_hint)
                 tile.message.setText(R.string.preview_add_server)
-                tile.root.setOnClickListener {
-                    activity.startActivity(Intent(activity, ServersActivity::class.java))
-                }
+                root.setOnClickListener { activity.startActivity(Intent(activity, ServersActivity::class.java)) }
                 continue
             }
             tile.title.text = server.label
-            tile.selected.visibility = if (server.id == active) View.VISIBLE else View.GONE
-            tile.root.setOnClickListener { openServer(tile) }
-            if (!enabled) {
-                tile.message.setText(R.string.preview_disabled)
-                tile.channel.setText(R.string.preview_disabled)
-                continue
-            }
+            tile.selected.visibility = if (server.id == active && index == 0) View.VISIBLE else View.GONE
+            root.setOnClickListener { LivePreview.watch(activity, server, tile.preview.channel) }
+            root.setOnFocusChangeListener { _, _ -> showZapHint(tile) }
             tile.message.setText(R.string.preview_loading)
             io.execute {
-                // Only network and HTSP calls happen off the main thread. Never create a Player here.
-                try {
-                    val remembered = rememberedChannel(server)
-                    val initial = remembered ?: firstChannel(server)
-                    if (initial == null) {
-                        ui.post { if (current(token)) showUnavailable(tile, R.string.preview_no_channels) }
-                        return@execute
-                    }
-                    var selected = initial
-                    val uri = try {
-                        requestTicket(server, selected)
-                    } catch (_: Exception) {
-                        // The remembered channel may have been removed: use the latest first channel.
-                        selected = firstChannel(server) ?: throw IllegalStateException("No channels")
-                        requestTicket(server, selected)
-                    }
-                    val channel = selected
-                    ui.post {
-                        if (current(token)) {
-                            tile.target = channel
-                            tile.channel.text = channelLabel(channel)
-                            playTile(tile, uri, token)
-                        }
-                    }
+                val list = try {
+                    Lineups.fetch(activity.applicationContext, server).channels
                 } catch (_: Exception) {
-                    ui.post { if (current(token)) showUnavailable(tile, R.string.preview_unavailable) }
+                    null
                 }
-            }
-        }
-    }
-
-    private fun current(token: Int) = showing && token == generation && !activity.isFinishing && !activity.isDestroyed
-
-    private fun channelLabel(c: Channel): String = if (c.number > 0) "${c.number} · ${c.name}" else c.name
-
-    private fun rememberedChannel(server: ServerConfig): Channel? {
-        val p = activity.applicationContext.getSharedPreferences("live", Context.MODE_PRIVATE)
-        val key = "last_channel_${server.id}"
-        val id = p.getLong(key, -1)
-        if (id < 0) return null
-        return Channel(id, p.getInt("${key}_number", 0), p.getString("${key}_name", "") ?: "")
-    }
-
-    /** Request just channels over HTSP, no EPG or DVR, with a short timeout. */
-    private fun firstChannel(server: ServerConfig): Channel? = Server.session(activity.applicationContext, server) { client ->
-        val done = CountDownLatch(1)
-        val channels = ArrayList<Channel>()
-        client.onAsync = { msg ->
-            when (msg.method) {
-                "channelAdd" -> {
-                    val id = msg.long("channelId")
-                    if (id != null) {
-                        synchronized(channels) {
-                            channels.add(Channel(id, msg.int("channelNumber") ?: 0,
-                                msg.str("channelName") ?: ""))
+                ui.post {
+                    if (token != generation || activity.isFinishing) return@post
+                    when {
+                        list == null -> tile.message.setText(R.string.preview_unavailable)
+                        list.isEmpty() -> tile.message.setText(R.string.preview_no_channels)
+                        else -> {
+                            tile.channels = list
+                            val first = initialChannel(tile, list)
+                            showLabels(tile, first)
+                            showZapHint(tile)
+                            tile.preview.play(server, first)
                         }
                     }
                 }
-                "initialSyncCompleted", "__disconnected" -> done.countDown()
             }
-        }
-        client.request(HtsMsg.method("enableAsyncMetadata").put("epg", 0L), timeoutSec = 10)
-        done.await(8, TimeUnit.SECONDS)
-        client.onAsync = null
-        synchronized(channels) {
-            channels.minWithOrNull(compareBy<Channel> { if (it.number > 0) it.number else Int.MAX_VALUE }
-                .thenBy { it.id })
         }
     }
 
-    private fun requestTicket(server: ServerConfig, channel: Channel): Uri =
-        Server.session(activity.applicationContext, server) {
-            Server.ticketUrl(activity.applicationContext, it, channelId = channel.id, c = server)
-        }
+    /** Remembered channel of this window; a second window on the same server starts one further. */
+    private fun initialChannel(tile: Tile, list: List<LineupChannel>): LineupChannel {
+        val server = tile.server!!
+        val id = prefs().getLong(key(tile), -1)
+        list.firstOrNull { it.id == id }?.let { return it }
+        val last = LivePreview.lastChannel(activity, server, list)!!
+        val sameServerAsFirst = tile.index == 1 && tiles.getOrNull(0)?.server?.id == server.id
+        return if (sameServerAsFirst) LivePreview.step(list, last, 1)!! else last
+    }
 
-    private fun playTile(tile: Tile, uri: Uri, token: Int) {
-        val player = try {
-            Players.create(activity, live = true, tunneling = false).apply {
-                volume = 0f
-                trackSelectionParameters = trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                    .build()
-            }
-        } catch (_: Exception) {
-            showUnavailable(tile, R.string.preview_unavailable)
-            return
-        }
-        tile.playing = player
-        tile.playerView.player = player
-        player.addListener(object : Player.Listener {
-            override fun onRenderedFirstFrame() {
-                if (!current(token) || tile.playing !== player) return
-                tile.message.visibility = View.GONE
-                tile.badge.visibility = View.VISIBLE
-            }
+    private fun key(tile: Tile) = "mv_${tile.index}_${tile.server?.id}"
 
-            override fun onPlayerError(error: PlaybackException) {
-                ui.post { if (current(token) && tile.playing === player) showUnavailable(tile, R.string.preview_unavailable) }
-            }
+    private fun prefs() = activity.getSharedPreferences("live", Context.MODE_PRIVATE)
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    ui.post { if (current(token) && tile.playing === player) showUnavailable(tile, R.string.preview_unavailable) }
-                }
-            }
+    private fun showLabels(tile: Tile, ch: LineupChannel) {
+        val now = ch.current()?.title
+        tile.channelText.text = if (now != null) "${ch.label}  ·  $now" else ch.label
+    }
+
+    private fun showZapHint(tile: Tile) {
+        tile.zapHint.visibility = if (tile.root.isFocused && tile.channels.size > 1) View.VISIBLE else View.GONE
+    }
+
+    private fun render(tile: Tile, state: LivePreview.State) {
+        val playing = state == LivePreview.State.PLAYING
+        tile.badge.visibility = if (playing) View.VISIBLE else View.GONE
+        tile.message.visibility = if (playing) View.GONE else View.VISIBLE
+        tile.message.setText(when (state) {
+            LivePreview.State.LOADING -> R.string.preview_loading
+            LivePreview.State.DISABLED -> R.string.preview_disabled
+            else -> R.string.preview_unavailable
         })
-        try {
-            player.setMediaItem(MediaItem.Builder().setUri(uri).setMimeType(MimeTypes.VIDEO_MP2T).build())
-            player.prepare()
-            player.playWhenReady = true
-        } catch (_: Exception) {
-            showUnavailable(tile, R.string.preview_unavailable)
-            return
-        }
-        // Avoid a permanently spinning tile if a device never produces a first video frame.
-        ui.postDelayed({
-            if (current(token) && tile.playing === player && tile.message.visibility == View.VISIBLE) {
-                showUnavailable(tile, R.string.preview_unavailable)
-            }
-        }, 25_000)
     }
 
-    private fun showUnavailable(tile: Tile, stringId: Int) {
-        tile.badge.visibility = View.GONE
-        tile.message.setText(stringId)
-        tile.message.visibility = View.VISIBLE
-        tile.playerView.player = null
-        tile.playing?.release()
-        tile.playing = null
+    override fun zap(focus: View?, delta: Int): Boolean {
+        val tile = tiles.firstOrNull { it.root === focus } ?: return false
+        val server = tile.server ?: return false
+        val next = LivePreview.step(tile.channels, tile.preview.channel, delta) ?: return false
+        prefs().edit().putLong(key(tile), next.id).apply()
+        showLabels(tile, next)
+        tile.preview.play(server, next, delayMs = 450)
+        return true
     }
 
-    private fun openServer(tile: Tile) {
-        val server = tile.server ?: return
-        ServerConfig.setActive(activity, server.id)
-        // Opening the preview opens the *same* channel, not an unrelated first channel.
-        tile.target?.let { ch ->
-            val key = "last_channel_${server.id}"
-            activity.getSharedPreferences("live", Context.MODE_PRIVATE).edit()
-                .putLong(key, ch.id)
-                .putInt("${key}_number", ch.number)
-                .putString("${key}_name", ch.name)
-                .apply()
-        }
-        activity.startActivity(Intent(activity, LiveActivity::class.java))
+    override fun tick() {
+        for (t in tiles) t.preview.channel?.let { showLabels(t, it) }
     }
 
-    /** Free all video decoders when the home is hidden, including when full-screen TV opens. */
-    fun stop() {
-        showing = false
+    /** Frees all video decoders when the home is hidden, including when full-screen TV opens. */
+    override fun stop() {
         generation++
         ui.removeCallbacksAndMessages(null)
-        for (tile in tiles) {
-            tile.playerView.player = null
-            tile.playing?.release()
-            tile.playing = null
-        }
+        for (tile in tiles) tile.preview.stop()
         tiles.clear()
         grid.removeAllViews()
     }
 
-    fun close() {
+    override fun close() {
         stop()
         io.shutdownNow()
     }

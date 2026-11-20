@@ -78,6 +78,8 @@ class SettingsActivity : LookActivity() {
         ) { showHomeStylePicker() }
         toggle(R.drawable.ic_tv, R.string.set_previews_enabled,
             R.string.set_previews_enabled_desc, "home_live_previews", true)
+        toggle(R.drawable.ic_tv, R.string.set_preview_sound,
+            R.string.set_preview_sound_desc, "home_preview_sound", false)
         row(
             R.drawable.ic_settings, getString(R.string.set_accent), getString(R.string.set_accent_desc),
             value = { getString(Look.accent(this).name) to null },
@@ -147,6 +149,28 @@ class SettingsActivity : LookActivity() {
      * visible TV area when the user has many home styles or a larger interface scale.
      * Only the list scrolls; the title and Cancel button stay in a fixed footer.
      */
+    /** Name, a "live video" tag where the style opens streams, and a one-line description. */
+    private fun styleLabel(style: Look.HomeStyle): CharSequence {
+        val b = android.text.SpannableStringBuilder(getString(style.name))
+        if (!Look.available(this, style)) {
+            // tvheadend: listed so the user knows it exists, but it cannot be chosen
+            val start = b.length
+            b.append("   ").append(getString(R.string.style_needs_simply))
+            b.setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.muted)), start, b.length, 0)
+            b.setSpan(android.text.style.RelativeSizeSpan(0.62f), start, b.length, 0)
+        } else if (style.live) {
+            val start = b.length
+            b.append("   ").append(getString(R.string.style_live_tag))
+            b.setSpan(android.text.style.ForegroundColorSpan(Look.color(this)), start, b.length, 0)
+            b.setSpan(android.text.style.RelativeSizeSpan(0.62f), start, b.length, 0)
+        }
+        val start = b.length
+        b.append("\n").append(getString(style.desc))
+        b.setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.muted)), start, b.length, 0)
+        b.setSpan(android.text.style.RelativeSizeSpan(0.72f), start, b.length, 0)
+        return b
+    }
+
     private fun showHomeStylePicker() {
         val styles = Look.HOME_STYLES
         val current = styles.indexOfFirst { it.key == Look.homeStyle(this).key }.coerceAtLeast(0)
@@ -160,17 +184,23 @@ class SettingsActivity : LookActivity() {
         val list = ListView(this).apply {
             id = View.generateViewId()
             choiceMode = ListView.CHOICE_MODE_SINGLE
-            adapter = ArrayAdapter(
+            adapter = object : ArrayAdapter<CharSequence>(
                 this@SettingsActivity,
                 android.R.layout.simple_list_item_single_choice,
-                styles.map { getString(it.name) },
-            )
+                styles.map { styleLabel(it) },
+            ) {
+                // styles the active server cannot show (simply-dvb only on a tvheadend) are greyed out
+                override fun areAllItemsEnabled() = styles.all { Look.available(this@SettingsActivity, it) }
+                override fun isEnabled(position: Int) = Look.available(this@SettingsActivity, styles[position])
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                    super.getView(position, convertView, parent).apply { alpha = if (isEnabled(position)) 1f else 0.4f }
+            }
             setItemChecked(current, true)
             isVerticalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
             setOnItemClickListener { _, _, position, _ ->
                 dialog.dismiss()
-                if (position != current) {
+                if (position != current && Look.available(this@SettingsActivity, styles[position])) {
                     Look.setHomeStyle(this@SettingsActivity, styles[position])
                     rebuild()
                 }

@@ -28,25 +28,64 @@ object Look {
     )
     val SCALES = intArrayOf(70, 80, 90, 100, 110)
 
-    class HomeStyle(val key: String, val name: Int, val layout: Int)
-
-    // New installations use a compact DVB tuner home; never overwrite an explicit choice.
-    val HOME_STYLES = listOf(
-        HomeStyle("broadcast", R.string.style_broadcast, R.layout.activity_main_broadcast),
-        HomeStyle("multiview", R.string.style_multiview, R.layout.activity_main_multiview),
-        HomeStyle("minimal", R.string.style_minimal, R.layout.activity_main_minimal),
-        HomeStyle("rounded", R.string.style_rounded, R.layout.activity_main),
-        HomeStyle("horizon", R.string.style_horizon, R.layout.activity_main_horizon),
-        HomeStyle("studio", R.string.style_studio, R.layout.activity_main_studio),
-        HomeStyle("matrix", R.string.style_matrix, R.layout.activity_main_matrix),
-        HomeStyle("youtube", R.string.style_youtube, R.layout.activity_main_youtube),
-        HomeStyle("netflix", R.string.style_netflix, R.layout.activity_main_netflix),
-        HomeStyle("sharp", R.string.style_sharp, R.layout.activity_main_sharp),
+    /**
+     * A home screen style. [live] styles open muted video previews (decoders, tuners) while
+     * the home is visible; the others only show text and synchronized data.
+     */
+    class HomeStyle(
+        val key: String,
+        val name: Int,
+        val desc: Int,
+        val layout: Int,
+        val live: Boolean = false,
+        /** Built on simply-dvb's lineup API (now/next, on-air, tuners): not offered for tvheadend. */
+        val simplyOnly: Boolean = false,
     )
 
-    fun homeStyle(ctx: Context): HomeStyle {
-        val k = p(ctx).getString("home_style", "broadcast")
+    // Distinct layouts only: each one is either a different arrangement or has its own
+    // feature (live previews, lineup, clock). New installations start on Standard.
+    val HOME_STYLES = listOf(
+        HomeStyle("standard", R.string.style_standard, R.string.style_standard_desc, R.layout.activity_main_standard),
+        HomeStyle("broadcast", R.string.style_broadcast, R.string.style_broadcast_desc, R.layout.activity_main_broadcast),
+        HomeStyle("multiview", R.string.style_multiview, R.string.style_multiview_desc, R.layout.activity_main_multiview, live = true),
+        HomeStyle("surf", R.string.style_surf, R.string.style_surf_desc, R.layout.activity_main_surf, live = true, simplyOnly = true),
+        HomeStyle("cinema", R.string.style_cinema, R.string.style_cinema_desc, R.layout.activity_main_cinema, live = true, simplyOnly = true),
+        HomeStyle("wall", R.string.style_wall, R.string.style_wall_desc, R.layout.activity_main_wall, simplyOnly = true),
+        HomeStyle("rail", R.string.style_rail, R.string.style_rail_desc, R.layout.activity_main_rail),
+        HomeStyle("minimal", R.string.style_minimal, R.string.style_minimal_desc, R.layout.activity_main_minimal),
+        HomeStyle("ambient", R.string.style_ambient, R.string.style_ambient_desc, R.layout.activity_main_ambient, live = true, simplyOnly = true),
+        HomeStyle("window", R.string.style_window, R.string.style_window_desc, R.layout.activity_main_window, live = true, simplyOnly = true),
+        HomeStyle("orbit", R.string.style_orbit, R.string.style_orbit_desc, R.layout.activity_main_orbit, live = true, simplyOnly = true),
+    )
+
+    /** Styles merged into others or removed: an old choice keeps a close match. */
+    private val RENAMED = mapOf(
+        "rounded" to "standard",
+        "studio" to "standard",
+        "horizon" to "standard",
+        "sharp" to "broadcast",
+        "matrix" to "broadcast",
+        "netflix" to "cinema",
+        "youtube" to "rail",
+    )
+
+    /** The style chosen in Settings (kept even while the active server cannot show it). */
+    fun chosenStyle(ctx: Context): HomeStyle {
+        val stored = p(ctx).getString("home_style", "standard")
+        val k = RENAMED[stored] ?: stored
         return HOME_STYLES.firstOrNull { it.key == k } ?: HOME_STYLES[0]
+    }
+
+    /** Whether [s] works with the active server (simply-dvb-only styles need simply-dvb). */
+    fun available(ctx: Context, s: HomeStyle) = !s.simplyOnly || io.simplytv.ServerConfig.load(ctx).isSimplyDvb
+
+    /**
+     * The style the home shows: the chosen one, or Standard while the active server is a
+     * tvheadend and the choice needs simply-dvb (switching back to simply-dvb restores it).
+     */
+    fun homeStyle(ctx: Context): HomeStyle {
+        val chosen = chosenStyle(ctx)
+        return if (available(ctx, chosen)) chosen else HOME_STYLES[0]
     }
 
     fun setHomeStyle(ctx: Context, s: HomeStyle) = p(ctx).edit().putString("home_style", s.key).apply()

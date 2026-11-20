@@ -22,7 +22,12 @@ data class ServerConfig(
     val id: String = "",
     val name: String = "",
     val tvInput: Boolean = true,
+    /** Detected server software: [KIND_SIMPLY], [KIND_TVHEADEND] or "" (not known yet). */
+    val kind: String = "",
 ) {
+    /** simply-dvb, or not detected yet: the simply-dvb-only features stay available. */
+    val isSimplyDvb get() = kind != KIND_TVHEADEND
+
     val configured get() = host.isNotBlank()
     val httpBase get() = "http://${if (host.contains(':') && !host.startsWith("[")) "[$host]" else host}:$httpPort"
     val label get() = name.ifBlank { host }
@@ -30,10 +35,25 @@ data class ServerConfig(
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("host", host)
         .put("htsp_port", htspPort).put("http_port", httpPort)
-        .put("username", username).put("password", password).put("tv_input", tvInput)
+        .put("username", username).put("password", password).put("tv_input", tvInput).put("kind", kind)
 
     companion object {
         private const val PREFS = "server"
+        const val KIND_SIMPLY = "simply-dvb"
+        const val KIND_TVHEADEND = "tvheadend"
+
+        /** Server kind from the HTSP hello ("simply-dvb") or `/api/serverinfo` sw_version. */
+        fun kindOf(serverName: String, version: String = ""): String =
+            if (serverName.contains("simply-dvb", true) || version.contains("simply-dvb", true)) KIND_SIMPLY else KIND_TVHEADEND
+
+        /** Stores the detected kind of server [id]; true when it changed. */
+        fun setKind(ctx: Context, id: String, kind: String): Boolean {
+            val list = all(ctx)
+            val c = list.firstOrNull { it.id == id } ?: return false
+            if (c.kind == kind) return false
+            write(ctx, list.map { if (it.id == id) it.copy(kind = kind) else it })
+            return true
+        }
 
         private fun fromJson(o: JSONObject) = ServerConfig(
             host = o.optString("host"),
@@ -44,6 +64,7 @@ data class ServerConfig(
             id = o.optString("id"),
             name = o.optString("name"),
             tvInput = o.optBoolean("tv_input", true),
+            kind = o.optString("kind"),
         )
 
         fun empty() = ServerConfig("", 9982, 9981, "", "")

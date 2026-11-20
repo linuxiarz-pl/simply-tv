@@ -62,7 +62,7 @@
             </LinearLayout>
             <TextView android:id="@+id/o_now_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:singleLine="true" android:ellipsize="end" android:textColor="@color/text" android:textSize="22sp" android:fontFamily="sans-serif-medium" />
             <ProgressBar android:id="@+id/o_progress" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="8dp" android:max="1000" android:progressDrawable="@drawable/osd_progress" />
-            <TextView android:id="@+id/o_now_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:maxLines="2" android:ellipsize="end" android:lineSpacingExtra="2dp" android:textColor="@color/muted" android:textSize="13sp" />
+            <TextView android:id="@+id/o_now_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lines="2" android:maxLines="2" android:ellipsize="end" android:lineSpacingExtra="2dp" android:textColor="@color/muted" android:textSize="13sp" />
         </LinearLayout>
 
         <LinearLayout android:id="@+id/o_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal">

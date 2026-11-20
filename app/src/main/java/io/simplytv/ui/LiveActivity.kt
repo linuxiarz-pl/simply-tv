@@ -479,20 +479,22 @@ class LiveActivity : LookActivity() {
         findViewById<View>(R.id.o_now_label).visibility = if (minimal) View.GONE else View.VISIBLE
         findViewById<View>(R.id.o_now_time).visibility = if (minimal) View.GONE else View.VISIBLE
         findViewById<View>(R.id.o_now_left).visibility = if (minimal) View.GONE else View.VISIBLE
+        // The description always takes its two lines (empty or not) and a missing programme
+        // keeps the progress bar's space, so the OSD does not jump between channels; only the
+        // OSD settings change its height.
+        val showDesc = !minimal && Prefs.osdDescription(this)
+        findViewById<TextView>(R.id.o_now_desc).visibility = if (showDesc) View.VISIBLE else View.GONE
         if (now != null) {
             findViewById<TextView>(R.id.o_now_time).text = span(now)
             findViewById<TextView>(R.id.o_now_title).text = now.title
-            val desc = if (!minimal && Prefs.osdDescription(this)) now.description.ifEmpty { now.summary }.replace('\n', ' ') else ""
-            findViewById<TextView>(R.id.o_now_desc).apply {
-                text = desc
-                visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE
-            }
+            findViewById<TextView>(R.id.o_now_desc).text =
+                if (showDesc) now.description.ifEmpty { now.summary }.replace('\n', ' ') else ""
             findViewById<View>(R.id.o_progress).visibility = View.VISIBLE
         } else {
             findViewById<TextView>(R.id.o_now_time).text = ""
             findViewById<TextView>(R.id.o_now_title).text = getString(R.string.no_programmes)
-            findViewById<View>(R.id.o_now_desc).visibility = View.GONE
-            findViewById<View>(R.id.o_progress).visibility = View.GONE
+            findViewById<TextView>(R.id.o_now_desc).text = ""
+            findViewById<View>(R.id.o_progress).visibility = View.INVISIBLE
             findViewById<TextView>(R.id.o_now_left).text = ""
         }
         fun column(box: Int, label: Int, value: Int, title: String, e: HEvent?) {
@@ -517,7 +519,17 @@ class LiveActivity : LookActivity() {
                 box.layoutParams = this
             }
         }
-        findViewById<View>(R.id.o_more).visibility = if (boxes.isEmpty()) View.GONE else View.VISIBLE
+        // Without EPG the "next" row keeps its height (an invisible, empty "next" column),
+        // unless the OSD mode never shows that row.
+        val more = findViewById<View>(R.id.o_more)
+        when {
+            boxes.isNotEmpty() -> more.visibility = View.VISIBLE
+            minimal -> more.visibility = View.GONE
+            else -> {
+                findViewById<View>(R.id.o_next_box).visibility = View.VISIBLE
+                more.visibility = View.INVISIBLE
+            }
+        }
     }
 
     /** Every second while the OSD is shown: clock, progress, technical chips. */

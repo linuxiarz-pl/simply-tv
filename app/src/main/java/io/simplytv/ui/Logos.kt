@@ -17,8 +17,7 @@ object Logos {
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
-    fun load(ctx: Context, icon: String, view: ImageView) {
-        val srv = io.simplytv.ServerConfig.load(ctx)
+    fun load(ctx: Context, icon: String, view: ImageView, srv: io.simplytv.ServerConfig = io.simplytv.ServerConfig.load(ctx)) {
         val url = Server.iconUrl(ctx, icon, srv)
         view.tag = url
         if (url == null) {

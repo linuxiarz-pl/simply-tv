@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One channel of the Channel Surf lineup. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="58dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp">
+    <TextView android:id="@+id/s_number" android:layout_width="30dp" android:layout_height="wrap_content" android:gravity="end" android:textColor="@color/muted" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+    <ImageView android:id="@+id/s_logo" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginStart="10dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/s_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/text" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:singleLine="true" android:ellipsize="end" />
+            <View android:id="@+id/s_rec" android:layout_width="7dp" android:layout_height="7dp" android:layout_marginStart="6dp" android:background="@drawable/dot_rec" android:visibility="gone" />
+            <View android:id="@+id/s_air" android:layout_width="7dp" android:layout_height="7dp" android:layout_marginStart="6dp" android:background="@drawable/dot_live" android:visibility="gone" />
+        </LinearLayout>
+        <TextView android:id="@+id/s_now" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:textColor="@color/text_soft" android:textSize="11sp" android:singleLine="true" android:ellipsize="end" />
+        <ProgressBar android:id="@+id/s_progress" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="4dp" android:max="1000" android:progressDrawable="@drawable/osd_progress" />
+    </LinearLayout>
+</LinearLayout>

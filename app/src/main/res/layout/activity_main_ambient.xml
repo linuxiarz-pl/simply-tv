@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OLED Ambient: a screensaver. The channel plays dimmed, softened and slowly zooming far
+     behind a large thin clock; edges fade to true black and the content drifts a few dp
+     every now and then (burn-in protection). CH+/CH- changes the channel, OK watches it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#000000">
+    <androidx.media3.ui.PlayerView android:id="@+id/amb_player" android:layout_width="match_parent" android:layout_height="match_parent" android:focusable="false" android:clickable="false" app:resize_mode="zoom" app:surface_type="texture_view" app:use_controller="false" app:shutter_background_color="#000000" android:alpha="0.32" android:tag="blur,zoom" />
+    <ImageView android:id="@+id/amb_logo" android:layout_width="260dp" android:layout_height="160dp" android:layout_gravity="center" android:alpha="0.12" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/oled_vignette" />
+    <LinearLayout android:id="@+id/amb_drift" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="40dp" android:paddingBottom="30dp">
+        <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/m_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="128sp" android:fontFamily="sans-serif-thin" android:includeFontPadding="false" android:shadowColor="#99000000" android:shadowRadius="12" />
+        <TextView android:id="@+id/m_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="@color/muted" android:textSize="15sp" android:fontFamily="sans-serif-light" android:letterSpacing="0.06" />
+        <LinearLayout android:id="@+id/live" android:layout_width="520dp" android:layout_height="wrap_content" android:layout_marginTop="34dp" android:orientation="vertical" android:gravity="center_horizontal" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="10dp" android:paddingBottom="12dp">
+            <TextView android:id="@+id/amb_channel" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="?attr/accent" android:textSize="11sp" android:letterSpacing="0.12" android:fontFamily="sans-serif-medium" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/amb_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="@string/watch_title" android:textColor="@color/text" android:textSize="20sp" android:fontFamily="sans-serif-light" android:maxLines="2" android:ellipsize="end" />
+            <TextView android:id="@+id/amb_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:gravity="center" android:textColor="@color/muted" android:textSize="12sp" android:fontFamily="sans-serif-light" android:singleLine="true" android:ellipsize="end" />
+            <ProgressBar android:id="@+id/amb_progress" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="9dp" android:max="1000" android:progressDrawable="@drawable/osd_progress" android:visibility="invisible" />
+        </LinearLayout>
+        <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:alpha="0.85">
+            <LinearLayout android:id="@+id/guide" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/guide_short" android:textColor="@color/text_soft" android:textSize="14sp" android:fontFamily="sans-serif-light" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/recordings" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/recordings" android:textColor="@color/text_soft" android:textSize="14sp" android:fontFamily="sans-serif-light" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/watch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tv_app" android:textColor="@color/text_soft" android:textSize="14sp" android:fontFamily="sans-serif-light" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/settings" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/settings" android:textColor="@color/text_soft" android:textSize="14sp" android:fontFamily="sans-serif-light" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/server_pill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/minimal_link_bg" android:clickable="true" android:focusable="true" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="7dp">
+                <ImageView android:layout_width="14dp" android:layout_height="14dp" android:alpha="0.7" android:src="@drawable/ic_server" android:contentDescription="@null" />
+                <TextView android:id="@+id/server_pill_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:maxWidth="160dp" android:textColor="@color/muted" android:textSize="13sp" android:fontFamily="sans-serif-light" android:singleLine="true" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

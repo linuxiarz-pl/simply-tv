@@ -91,11 +91,14 @@ class SetupActivity : LookActivity() {
             result.text = getString(R.string.connecting)
             thread(name = "setup") {
                 try {
+                    var kind = ""
                     val name = HtspClient(cfg.host, cfg.htspPort, cfg.username, cfg.password).use { cl ->
                         cl.connect()
+                        // simply-dvb or tvheadend: decides which home styles can be offered
+                        kind = ServerConfig.kindOf(cl.serverName, cl.serverVersion)
                         listOf(cl.serverName, cl.serverVersion).filter { it.isNotEmpty() }.joinToString(" ")
                     }
-                    editId = ServerConfig.save(this, cfg.copy(name = cfg.name.ifEmpty { cfg.host })).id
+                    editId = ServerConfig.save(this, cfg.copy(name = cfg.name.ifEmpty { cfg.host }, kind = kind)).id
                     main.post { result.text = getString(R.string.syncing, name.ifEmpty { cfg.host }) }
                     syncAndFinish(connect)
                 } catch (e: Exception) {
@@ -198,7 +201,8 @@ class SetupActivity : LookActivity() {
                         username = "",
                         password = r.getString("token"),
                     )
-                    val saved = ServerConfig.save(this, cfg.copy(name = cfg.name.ifEmpty { cfg.host }))
+                    // QR pairing exists only on simply-dvb
+                    val saved = ServerConfig.save(this, cfg.copy(name = cfg.name.ifEmpty { cfg.host }, kind = ServerConfig.KIND_SIMPLY))
                     editId = saved.id
                     main.post {
                         findViewById<EditText>(R.id.name).setText(saved.name)
