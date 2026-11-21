@@ -48,21 +48,27 @@ class SettingsActivity : LookActivity() {
             val cur = opts.indexOf(Prefs.osdSeconds(this))
             Prefs.set(this, "osd_seconds", opts[(cur + 1) % opts.size])
         }
-        toggle(R.drawable.ic_antenna, R.string.set_osd_tech, R.string.set_osd_tech_desc, "osd_tech", true)
-        toggle(R.drawable.ic_recordings, R.string.set_osd_desc, R.string.set_osd_desc_desc, "osd_desc", true)
 
-        row(R.drawable.ic_info, getString(R.string.personal_osd), getString(R.string.personal_osd_entry_desc),
-            value = { getString(R.string.set_choose) to null }) {
-            openPersonalization("osd")
+        row(R.drawable.ic_info, getString(R.string.osd_look), getString(R.string.osd_look_desc),
+            value = {
+                val s = io.simplytv.osd.OsdPrefs.style(this)
+                (if (io.simplytv.osd.OsdPrefs.choice(this) == io.simplytv.osd.OsdPrefs.AUTO) getString(R.string.osd_style_auto_value, getString(s.title))
+                else getString(s.title)) to null
+            }) {
+            startActivity(Intent(this, OsdLookActivity::class.java))
         }
 
         section(R.string.set_sec_player)
         toggle(R.drawable.ic_antenna, R.string.set_tuner_card, R.string.set_tuner_card_desc, "tuner_info", false)
         toggle(R.drawable.ic_tv, R.string.tunneling, R.string.set_tunneling_desc, "tunneling", true)
 
-        row(R.drawable.ic_antenna, getString(R.string.personal_card), getString(R.string.personal_card_entry_desc),
-            value = { getString(R.string.set_choose) to null }) {
-            openPersonalization("card")
+        row(R.drawable.ic_antenna, getString(R.string.card_look), getString(R.string.card_look_desc),
+            value = {
+                val s = io.simplytv.card.CardPrefs.style(this)
+                (if (io.simplytv.card.CardPrefs.choice(this) == io.simplytv.card.CardPrefs.AUTO) getString(R.string.osd_style_auto_value, getString(s.title))
+                else getString(s.title)) to null
+            }) {
+            startActivity(Intent(this, CardLookActivity::class.java))
         }
 
         section(R.string.personal_remote)
@@ -75,7 +81,7 @@ class SettingsActivity : LookActivity() {
         row(
             R.drawable.ic_tv, getString(R.string.set_home_style), getString(R.string.set_home_style_desc),
             value = { getString(Look.homeStyle(this).name) to null },
-        ) { showHomeStylePicker() }
+        ) { startActivity(Intent(this, HomeLookActivity::class.java)) }
         toggle(R.drawable.ic_tv, R.string.set_previews_enabled,
             R.string.set_previews_enabled_desc, "home_live_previews", true)
         toggle(R.drawable.ic_tv, R.string.set_preview_sound,
@@ -149,119 +155,6 @@ class SettingsActivity : LookActivity() {
      * visible TV area when the user has many home styles or a larger interface scale.
      * Only the list scrolls; the title and Cancel button stay in a fixed footer.
      */
-    /** Name, a "live video" tag where the style opens streams, and a one-line description. */
-    private fun styleLabel(style: Look.HomeStyle): CharSequence {
-        val b = android.text.SpannableStringBuilder(getString(style.name))
-        if (!Look.available(this, style)) {
-            // tvheadend: listed so the user knows it exists, but it cannot be chosen
-            val start = b.length
-            b.append("   ").append(getString(R.string.style_needs_simply))
-            b.setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.muted)), start, b.length, 0)
-            b.setSpan(android.text.style.RelativeSizeSpan(0.62f), start, b.length, 0)
-        } else if (style.live) {
-            val start = b.length
-            b.append("   ").append(getString(R.string.style_live_tag))
-            b.setSpan(android.text.style.ForegroundColorSpan(Look.color(this)), start, b.length, 0)
-            b.setSpan(android.text.style.RelativeSizeSpan(0.62f), start, b.length, 0)
-        }
-        val start = b.length
-        b.append("\n").append(getString(style.desc))
-        b.setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.muted)), start, b.length, 0)
-        b.setSpan(android.text.style.RelativeSizeSpan(0.72f), start, b.length, 0)
-        return b
-    }
-
-    private fun showHomeStylePicker() {
-        val styles = Look.HOME_STYLES
-        val current = styles.indexOfFirst { it.key == Look.homeStyle(this).key }.coerceAtLeast(0)
-        val dialog = Dialog(this, android.R.style.Theme_Material_Dialog_Alert)
-
-        val heading = TextView(this).apply {
-            setText(R.string.set_home_style)
-            setTextAppearance(android.R.style.TextAppearance_Material_Title)
-            setPadding(dp(8), dp(4), dp(8), dp(12))
-        }
-        val list = ListView(this).apply {
-            id = View.generateViewId()
-            choiceMode = ListView.CHOICE_MODE_SINGLE
-            adapter = object : ArrayAdapter<CharSequence>(
-                this@SettingsActivity,
-                android.R.layout.simple_list_item_single_choice,
-                styles.map { styleLabel(it) },
-            ) {
-                // styles the active server cannot show (simply-dvb only on a tvheadend) are greyed out
-                override fun areAllItemsEnabled() = styles.all { Look.available(this@SettingsActivity, it) }
-                override fun isEnabled(position: Int) = Look.available(this@SettingsActivity, styles[position])
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                    super.getView(position, convertView, parent).apply { alpha = if (isEnabled(position)) 1f else 0.4f }
-            }
-            setItemChecked(current, true)
-            isVerticalScrollBarEnabled = true
-            isScrollbarFadingEnabled = false
-            setOnItemClickListener { _, _, position, _ ->
-                dialog.dismiss()
-                if (position != current && Look.available(this@SettingsActivity, styles[position])) {
-                    Look.setHomeStyle(this@SettingsActivity, styles[position])
-                    rebuild()
-                }
-            }
-        }
-        val cancel = Button(this).apply {
-            id = View.generateViewId()
-            setText(R.string.cancel)
-            minWidth = dp(112)
-            minHeight = dp(48)
-            setOnClickListener { dialog.dismiss() }
-        }
-        // Let DPAD_DOWN reach Cancel after the final list item, and DPAD_UP return.
-        list.nextFocusDownId = cancel.id
-        cancel.nextFocusUpId = list.id
-        val footer = LinearLayout(this).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(4), 0)
-            addView(cancel, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ))
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            addView(heading, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ))
-            // ListView gets only the remaining height; never measure it at full content height.
-            addView(list, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f,
-            ))
-            addView(View(this@SettingsActivity).apply {
-                setBackgroundColor(getColor(R.color.line))
-            }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(1),
-            ))
-            addView(footer, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ))
-        }
-
-        dialog.setContentView(panel)
-        dialog.show()
-        val display = resources.displayMetrics
-        // Size against actual pixels, not a fixed number of visible rows: TV UI scales vary.
-        val width = minOf((display.widthPixels * 0.86f).toInt(), dp(680))
-        val height = minOf((display.heightPixels * 0.82f).toInt(), dp(610))
-        dialog.window?.setLayout(width, height)
-        list.post {
-            list.setSelection(current)
-            list.requestFocus()
-        }
-    }
-
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     /** Applies a new look right away; the focus stays on the changed row. */

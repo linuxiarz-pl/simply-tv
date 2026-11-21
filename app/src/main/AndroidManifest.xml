@@ -44,6 +44,9 @@
         <activity android:name=".ui.GuideActivity" android:exported="false" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.PersonalizationActivity" android:exported="false" />
+        <activity android:name=".ui.OsdLookActivity" android:exported="false" />
+        <activity android:name=".ui.HomeLookActivity" android:exported="false" />
+        <activity android:name=".ui.CardLookActivity" android:exported="false" />
         <activity
             android:name=".ui.LiveActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

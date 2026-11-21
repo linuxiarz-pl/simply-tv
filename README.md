@@ -143,6 +143,21 @@ The OLED styles fade the picture in once the first frame arrives (and out while 
 
 Channel Surf, Cinema Live, Channel Wall and the OLED styles have a **server pill** instead of the server list: OK switches to the next server (or opens the server list when there is only one).
 
+## OSD styles
+
+*Settings → OSD appearance* is one screen: every option of the OSD style on the left and the OSD itself on the right, redrawn on every change over a sample picture (dusk or day, for legibility); *Full-screen preview* shows it at real size. Left/right changes a value, OK steps to the next one.
+
+| Style | Matches | Look |
+|---|---|---|
+| **Classic** | Standard, Side Rail | the original OSD: channel row with logo and technical chips, now with progress and description, before · next · later |
+| **Decoder** | Broadcast STB, Multi-view | square set-top-box bar: number block in the accent colour, segmented progress, EPG table, colour-key strip |
+| **Cinema** | Cinema Live | no box: a large light title over the picture, thin progress line, letterbox bars with channel and clock |
+| **Card** | Channel Surf, Channel Wall | floating card with a timeline before / now / next / later, neighbouring channels above and below, separate clock |
+| **OLED** | OLED Minimal, OLED Ambient | typography only: thin title, hairline progress, centred or left |
+| **Capsule** | OLED Window, OLED Orbit | compact capsule, progress as a ring around the channel number, smaller capsules for description and next |
+
+*Automatic* (default) picks the style matching the home style. Every style keeps its own settings: amount of information (minimal / standard / full), text size S–XL, font (Roboto, Condensed, Mono), text shadow, **gradient on/off**, panel under the text (none / translucent / solid), opacity, channel logo, technical details, description, clock, progress bar (line / thick / segments / hidden), the style's own switch (colour keys, letterbox bars, neighbouring channels, centring), position, width, margin and rounded corners. The OSD settings of 0.14 become the Classic style's settings on the first start.
+
 **tvheadend servers (0.14.2).** When a server is added the app recognises its software from the HTSP handshake (simply-dvb reports `servername = simply-dvb`); servers added earlier are recognised on the home screen from `/api/serverinfo`. While the active server is a **tvheadend**, the styles built on simply-dvb's lineup API – Channel Surf, Cinema Live, Channel Wall and OLED Ambient / Window / Orbit – are greyed out in the style list (*requires simply-dvb*) and the home shows **Standard** instead. Standard, Broadcast STB, DVB Multi-view, Side Rail and OLED Minimal work with both. Your choice is kept: switching back to a simply-dvb server shows it again.
 
 **Lineup data.** simply-dvb 0.1.24+ answers the lineup in one request (`/api/simply/lineup`: now/next per channel, whether the channel's multiplex is already tuned – a green dot, previewing it costs no extra tuner – recordings and free tuners). With a plain tvheadend the app falls back to the HTSP channel list and `/api/epg/events/grid?mode=now` (no next programme, on-air or tuner data).

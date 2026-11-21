@@ -128,6 +128,21 @@ Style OLED płynnie wyświetlają obraz po pierwszej klatce (i wygaszają go prz
 
 Przegląd kanałów, Kino na żywo, Ściana kanałów i style OLED mają zamiast listy serwerów **przycisk serwera**: OK przełącza na następny serwer (albo otwiera listę serwerów, gdy jest tylko jeden).
 
+## Style OSD
+
+*Ustawienia → Wygląd OSD* to jeden ekran: po lewej wszystkie opcje stylu OSD, po prawej samo OSD, rysowane od nowa po każdej zmianie na przykładowym obrazie (zmierzch albo dzień – do sprawdzenia czytelności); *Podgląd na pełnym ekranie* pokazuje je w prawdziwym rozmiarze. Lewo/prawo zmienia wartość, OK przechodzi do następnej.
+
+| Styl | Pasuje do | Wygląd |
+|---|---|---|
+| **Klasyczny** | Standard, Boczny pasek | pierwotne OSD: wiersz kanału z logo i znaczkami technicznymi, „teraz” z postępem i opisem, wcześniej · potem · później |
+| **Dekoder** | Tuner DVB, Multi-view | kanciasta belka jak w dekoderze: blok numeru w kolorze akcentu, postęp z segmentów, tabelka EPG, pasek kolorowych klawiszy |
+| **Kino** | Kino na żywo | bez ramki: duży jasny tytuł na obrazie, cienka linia postępu, czarne pasy z kanałem i zegarem |
+| **Karta** | Przegląd kanałów, Ściana kanałów | pływająca karta z osią czasu wcześniej / teraz / potem / później, sąsiednie kanały nad i pod nią, osobny zegar |
+| **OLED** | OLED Minimal, OLED Ambient | sama typografia: cienki tytuł, postęp jak kreska, wyśrodkowane albo do lewej |
+| **Kapsuła** | OLED Okno, OLED Orbita | zwarta kapsuła, postęp jako pierścień wokół numeru, mniejsze kapsułki z opisem i „potem” |
+
+*Automatycznie* (domyślnie) dobiera styl do stylu ekranu głównego. Każdy styl pamięta własne ustawienia: ilość informacji (minimalna / standardowa / pełna), rozmiar tekstu S–XL, czcionka (Roboto, Condensed, Mono), cień pod tekstem, **gradient wł./wył.**, panel pod tekstem (brak / półprzezroczysty / pełny), krycie, logo kanału, informacje techniczne, opis, zegar, pasek postępu (linia / gruby / segmenty / ukryty), własny przełącznik stylu (kolorowe klawisze, pasy kinowe, sąsiednie kanały, wyśrodkowanie), pozycja, szerokość, margines i zaokrąglenia. Ustawienia OSD z 0.14 przy pierwszym uruchomieniu stają się ustawieniami stylu Klasycznego.
+
 **Serwery tvheadend (0.14.2).** Przy dodawaniu serwera aplikacja rozpoznaje jego oprogramowanie z powitania HTSP (simply-dvb przedstawia się jako `servername = simply-dvb`); serwery dodane wcześniej są rozpoznawane na ekranie startowym z `/api/serverinfo`. Gdy aktywny serwer to **tvheadend**, style oparte na API simply-dvb – Przegląd kanałów, Kino na żywo, Ściana kanałów oraz OLED Ambient / Okno / Orbita – są na liście wyszarzone (*wymaga simply-dvb*), a ekran startowy pokazuje **Standard**. Standard, Tuner DVB, Multi-view DVB, Boczny pasek i OLED Minimal działają z oboma. Wybór jest zapamiętany: po przełączeniu z powrotem na serwer simply-dvb wraca.
 
 **Dane kanałów.** simply-dvb 0.1.24+ podaje wszystko jednym zapytaniem (`/api/simply/lineup`: teraz/potem dla każdego kanału, czy multipleks kanału jest już dostrojony – zielona kropka, podgląd nie zajmie dodatkowego tunera – nagrania i wolne tunery). Ze zwykłym tvheadendem aplikacja bierze listę kanałów z HTSP i `/api/epg/events/grid?mode=now` (bez „potem”, „na antenie” i tunerów).

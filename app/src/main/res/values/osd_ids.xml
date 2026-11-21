@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Views an OSD style layout may have (every one is optional, see io.simplytv.osd.Osd). -->
+<resources>
+    <item name="osd_block" type="id" />
+    <item name="osd_panel" type="id" />
+    <item name="osd_opposite" type="id" />
+    <item name="osd_accent_line" type="id" />
+    <item name="osd_accent_box" type="id" />
+    <item name="osd_keys" type="id" />
+    <item name="osd_bars" type="id" />
+    <item name="osd_bar_name" type="id" />
+    <item name="osd_inline_name" type="id" />
+    <item name="o_number" type="id" />
+    <item name="o_logo" type="id" />
+    <item name="o_name" type="id" />
+    <item name="o_chips" type="id" />
+    <item name="o_clock_box" type="id" />
+    <item name="o_clock" type="id" />
+    <item name="o_date" type="id" />
+    <item name="o_now_label" type="id" />
+    <item name="o_now_time" type="id" />
+    <item name="o_now_left" type="id" />
+    <item name="o_now_meta" type="id" />
+    <item name="o_now_title" type="id" />
+    <item name="o_progress" type="id" />
+    <item name="o_now_desc" type="id" />
+    <item name="o_more" type="id" />
+    <item name="o_prev_box" type="id" />
+    <item name="o_prev" type="id" />
+    <item name="o_next_box" type="id" />
+    <item name="o_next" type="id" />
+    <item name="o_later_box" type="id" />
+    <item name="o_later" type="id" />
+    <item name="o_neigh_up" type="id" />
+    <item name="o_neigh_down" type="id" />
+</resources>

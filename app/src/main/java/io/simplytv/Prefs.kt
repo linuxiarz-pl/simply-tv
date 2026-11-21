@@ -13,12 +13,6 @@ object Prefs {
     fun osdSeconds(ctx: Context) = p(ctx).getInt("osd_seconds", 6)
     val OSD_SECONDS = intArrayOf(3, 6, 10, 15)
 
-    /** Resolution, signal and stream bitrate in the OSD. */
-    fun osdTech(ctx: Context) = p(ctx).getBoolean("osd_tech", true)
-
-    /** Programme description in the OSD. */
-    fun osdDescription(ctx: Context) = p(ctx).getBoolean("osd_desc", true)
-
     /** Detailed tuner card (top right) on every channel change. */
     fun tunerCard(ctx: Context) = p(ctx).getBoolean("tuner_info", false)
 

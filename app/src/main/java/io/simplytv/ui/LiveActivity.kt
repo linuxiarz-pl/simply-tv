@@ -1,5 +1,12 @@
 package io.simplytv.ui
 
+import io.simplytv.osd.Detail
+import io.simplytv.osd.Osd
+import io.simplytv.osd.OsdChip
+import io.simplytv.osd.OsdData
+import io.simplytv.osd.OsdPrefs
+import io.simplytv.card.CardPrefs
+import io.simplytv.card.TunerCard
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -68,12 +75,14 @@ class LiveActivity : LookActivity() {
     private lateinit var listPanel: LinearLayout
     private lateinit var list: ListView
     private lateinit var grid: EpgGridView
-    private lateinit var osd: LinearLayout
+    private lateinit var osd: FrameLayout
+    private lateinit var osdView: Osd
     private lateinit var message: TextView
-    private lateinit var card: LinearLayout
-    private lateinit var spark: SparkView
-    private lateinit var cpuSpark: SparkView
-    private lateinit var rateSpark: SparkView
+    private lateinit var card: FrameLayout
+    private lateinit var tunerCard: TunerCard
+    private val spark get() = tunerCard.sig
+    private val cpuSpark get() = tunerCard.cpu
+    private val rateSpark get() = tunerCard.rate
 
     /** Last server-side timestamp read (unix s); zero requests a full history snapshot. */
     private var histSince = 0L
@@ -145,15 +154,12 @@ class LiveActivity : LookActivity() {
         list = findViewById(R.id.list)
         grid = findViewById(R.id.epg_grid)
         osd = findViewById(R.id.osd)
+        OsdPrefs.migrate(this)
+        osdView = Osd(this, osd) { view, icon -> Logos.load(this, icon ?: "", view) }
         message = findViewById(R.id.message)
         card = findViewById(R.id.tuner_card)
-        spark = findViewById(R.id.t_spark)
-        cpuSpark = findViewById<SparkView>(R.id.t_cpu_spark).apply {
-            setup(Triple(Look.hex(Look.color(this@LiveActivity)), 100f, true), Triple("#e8ece9", 100f, false))
-        }
-        rateSpark = findViewById<SparkView>(R.id.t_rate_spark).apply {
-            setup(Triple("#7aa7ff", 0f, true))
-        }
+        CardPrefs.migrate(this)
+        tunerCard = TunerCard(this, card)
         applyOsdLayout()
         applyCardLayout()
         player = Players.create(this, live = true, meter = meter, tunneling = Players.tunneling(this))
@@ -411,33 +417,9 @@ class LiveActivity : LookActivity() {
         }
     }
 
-    /** Only adjusts this overlay; Look.scale() and the video surface remain unchanged. */
+    /** The selected OSD style and its look (Settings → OSD appearance); restyled on every show. */
     private fun applyOsdLayout() {
-        val density = resources.displayMetrics.density
-        val widthPercent = Cfg.osdWidth(this)
-        val top = Cfg.osdPosition(this) == 1
-        (osd.layoutParams as FrameLayout.LayoutParams).apply {
-            width = if (widthPercent == 100) ViewGroup.LayoutParams.MATCH_PARENT
-                else resources.displayMetrics.widthPixels * widthPercent / 100
-            gravity = (if (top) Gravity.TOP else Gravity.BOTTOM) or Gravity.CENTER_HORIZONTAL
-            osd.layoutParams = this
-        }
-        val pad = (Cfg.osdPadding(this) * density + 0.5f).toInt()
-        val topPad = if (top) 30 else 80
-        val bottomPad = if (top) 80 else 30
-        osd.setPadding(pad, (topPad * density + 0.5f).toInt(), pad, (bottomPad * density + 0.5f).toInt())
-        osd.setBackgroundResource(if (top) R.drawable.osd_bg_top else R.drawable.osd_bg)
-        osd.background?.mutate()?.alpha = (Cfg.osdOpacity(this) * 255 / 100)
-        findViewById<View>(R.id.o_clock_box).visibility =
-            if (Cfg.osdClock(this) && Cfg.osdMode(this) != Cfg.OSD_MINIMAL) View.VISIBLE else View.GONE
-        val title = Cfg.osdTitle(this).toFloat()
-        findViewById<TextView>(R.id.o_now_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, title)
-        findViewById<TextView>(R.id.o_name).setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * title / 22f)
-        val epg = Cfg.osdEpgSize(this).toFloat()
-        listOf(R.id.o_prev, R.id.o_next, R.id.o_later).forEach { id ->
-            findViewById<TextView>(id).setTextSize(TypedValue.COMPLEX_UNIT_SP, epg)
-        }
-        findViewById<TextView>(R.id.o_now_desc).setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * epg / 14f)
+        osdView.setStyle(OsdPrefs.style(this), OsdPrefs.look(this))
     }
 
     /** Shows the OSD for `seconds` (programme info, progress, technical details). */
@@ -445,15 +427,12 @@ class LiveActivity : LookActivity() {
         val ch = channels.getOrNull(index) ?: return
         applyOsdLayout()
         osdUntil = System.currentTimeMillis() + seconds * 1000L
-        findViewById<TextView>(R.id.o_number).text = ch.number.toString()
-        findViewById<TextView>(R.id.o_name).text = ch.name
-        Logos.load(this, ch.icon, findViewById(R.id.o_logo))
         fillProgrammes(ch)
         updateOsd()
         osd.animate().cancel()
         if (osd.visibility != View.VISIBLE) {
             osd.alpha = 0f
-            osd.translationY = if (Cfg.osdPosition(this) == 1) -40f else 40f
+            osd.translationY = if (osdView.slidesFromTop) -40f else 40f
             osd.visibility = View.VISIBLE
         }
         osd.animate().alpha(1f).translationY(0f).setDuration(180).start()
@@ -466,70 +445,36 @@ class LiveActivity : LookActivity() {
         if (osd.visibility != View.VISIBLE) return
         osdUntil = 0
         // the end action does not run if showOsd() cancels the animation
-        osd.animate().alpha(0f).translationY(if (Cfg.osdPosition(this) == 1) -40f else 40f)
+        osd.animate().alpha(0f).translationY(if (osdView.slidesFromTop) -40f else 40f)
             .setDuration(160).withEndAction { osd.visibility = View.GONE }.start()
+    }
+
+    private fun at(e: HEvent) = fmtTime.format(Date(e.start * 1000)) + "  " + e.title
+
+    /** "2  Name · Programme" for the Card style's neighbouring channels. */
+    private fun neighbour(i: Int): String? {
+        if (channels.size < 2) return null
+        val c = channels[(i + channels.size) % channels.size]
+        val now = nowNext(c).first
+        return "${c.number}  ${c.name}" + (now?.let { "  ·  ${it.title}" } ?: "")
     }
 
     private fun fillProgrammes(ch: HChannel) {
         val t = System.currentTimeMillis() / 1000
         val (prev, now, later) = around(ch, t)
-        val mode = Cfg.osdMode(this)
-        val minimal = mode == Cfg.OSD_MINIMAL
-        findViewById<View>(R.id.o_now_box).visibility = View.VISIBLE
-        findViewById<View>(R.id.o_now_label).visibility = if (minimal) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.o_now_time).visibility = if (minimal) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.o_now_left).visibility = if (minimal) View.GONE else View.VISIBLE
-        // The description always takes its two lines (empty or not) and a missing programme
-        // keeps the progress bar's space, so the OSD does not jump between channels; only the
-        // OSD settings change its height.
-        val showDesc = !minimal && Prefs.osdDescription(this)
-        findViewById<TextView>(R.id.o_now_desc).visibility = if (showDesc) View.VISIBLE else View.GONE
-        if (now != null) {
-            findViewById<TextView>(R.id.o_now_time).text = span(now)
-            findViewById<TextView>(R.id.o_now_title).text = now.title
-            findViewById<TextView>(R.id.o_now_desc).text =
-                if (showDesc) now.description.ifEmpty { now.summary }.replace('\n', ' ') else ""
-            findViewById<View>(R.id.o_progress).visibility = View.VISIBLE
-        } else {
-            findViewById<TextView>(R.id.o_now_time).text = ""
-            findViewById<TextView>(R.id.o_now_title).text = getString(R.string.no_programmes)
-            findViewById<TextView>(R.id.o_now_desc).text = ""
-            findViewById<View>(R.id.o_progress).visibility = View.INVISIBLE
-            findViewById<TextView>(R.id.o_now_left).text = ""
-        }
-        fun column(box: Int, label: Int, value: Int, title: String, e: HEvent?) {
-            // Absent programmes must not reserve one third of the row.
-            findViewById<View>(box).visibility = if (e == null) View.GONE else View.VISIBLE
-            findViewById<TextView>(label).text = title
-            findViewById<TextView>(value).text = e?.let { fmtTime.format(Date(it.start * 1000)) + "  " + it.title } ?: ""
-        }
-        column(R.id.o_prev_box, R.id.o_prev_label, R.id.o_prev, getString(R.string.osd_before),
-            prev.takeIf { mode == Cfg.OSD_EXPANDED })
-        column(R.id.o_next_box, R.id.o_next_label, R.id.o_next, getString(R.string.osd_next),
-            later.getOrNull(0).takeIf { !minimal })
-        column(R.id.o_later_box, R.id.o_later_label, R.id.o_later, getString(R.string.osd_later),
-            later.getOrNull(1).takeIf { mode == Cfg.OSD_EXPANDED && Cfg.osdLater(this) })
-        val boxes = listOf(R.id.o_prev_box, R.id.o_next_box, R.id.o_later_box)
-            .map { findViewById<LinearLayout>(it) }
-            .filter { it.visibility == View.VISIBLE }
-        val gap = (Cfg.osdGap(this) * resources.displayMetrics.density + 0.5f).toInt()
-        boxes.forEachIndexed { i, box ->
-            (box.layoutParams as LinearLayout.LayoutParams).apply {
-                marginEnd = if (i == boxes.lastIndex) 0 else gap
-                box.layoutParams = this
-            }
-        }
-        // Without EPG the "next" row keeps its height (an invisible, empty "next" column),
-        // unless the OSD mode never shows that row.
-        val more = findViewById<View>(R.id.o_more)
-        when {
-            boxes.isNotEmpty() -> more.visibility = View.VISIBLE
-            minimal -> more.visibility = View.GONE
-            else -> {
-                findViewById<View>(R.id.o_next_box).visibility = View.VISIBLE
-                more.visibility = View.INVISIBLE
-            }
-        }
+        osdView.bind(OsdData(
+            number = ch.number.toString(),
+            name = ch.name,
+            icon = ch.icon,
+            title = now?.title ?: getString(R.string.no_programmes),
+            time = now?.let { span(it) } ?: "",
+            desc = now?.let { it.description.ifEmpty { it.summary }.replace('\n', ' ') } ?: "",
+            prev = prev?.let { at(it) },
+            next = later.getOrNull(0)?.let { at(it) },
+            later = later.getOrNull(1)?.let { at(it) },
+            up = neighbour(index - 1),
+            down = neighbour(index + 1),
+        ))
     }
 
     /** Every second while the OSD is shown: clock, progress, technical chips. */
@@ -538,15 +483,14 @@ class LiveActivity : LookActivity() {
         val ch = channels.getOrNull(index) ?: return
         val nowMs = System.currentTimeMillis()
         val t = nowMs / 1000
-        findViewById<TextView>(R.id.o_clock).text = fmtTime.format(Date(nowMs))
-        findViewById<TextView>(R.id.o_date).text =
-            android.text.format.DateFormat.format("EEE d MMM", Date(nowMs)).toString()
+        osdView.setClock(fmtTime.format(Date(nowMs)), android.text.format.DateFormat.format("EEE d MMM", Date(nowMs)).toString())
         val (_, now, _) = around(ch, t)
         if (now != null) {
             val total = (now.stop - now.start).coerceAtLeast(1)
-            findViewById<android.widget.ProgressBar>(R.id.o_progress).progress = ((t - now.start) * 1000 / total).toInt().coerceIn(0, 1000)
             val left = ((now.stop - t + 59) / 60).coerceAtLeast(0)
-            findViewById<TextView>(R.id.o_now_left).text = getString(R.string.osd_left, left)
+            osdView.setProgress((t - now.start).toFloat() / total, getString(R.string.osd_left, left))
+        } else {
+            osdView.setProgress(null, "")
         }
         // throughput measured over the OSD's own window
         val bytes = meter.total()
@@ -558,8 +502,9 @@ class LiveActivity : LookActivity() {
             osdBytesAt = nowMs
         }
         renderChips(ch)
-        // signal from the server, every 2 s while the OSD is up
-        if (Prefs.osdTech(this) && Cfg.osdMode(this) != Cfg.OSD_MINIMAL && nowMs - osdSignalAt >= 2000) {
+        // signal from the server, every 2 s while the OSD shows technical details
+        val look = osdView.look
+        if (look.tech && look.detail != Detail.MINIMAL && nowMs - osdSignalAt >= 2000) {
             osdSignalAt = nowMs
             val chId = ch.id
             val seq = tuneSeq
@@ -580,29 +525,11 @@ class LiveActivity : LookActivity() {
         }
     }
 
-    private fun chip(text: String, color: Int = getColor(R.color.text), rec: Boolean = false): TextView =
-        TextView(this).apply {
-            this.text = text
-            textSize = 11f
-            setTextColor(if (rec) getColor(R.color.text) else color)
-            typeface = android.graphics.Typeface.MONOSPACE
-            setBackgroundResource(if (rec) R.drawable.chip_rec else R.drawable.chip)
-            val d = resources.displayMetrics.density
-            setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { marginEnd = (6 * d).toInt() }
-        }
-
     @OptIn(UnstableApi::class)
     private fun renderChips(ch: HChannel) {
-        val box = findViewById<LinearLayout>(R.id.o_chips)
-        box.removeAllViews()
-        if (activeRecording(ch.id) != null) box.addView(chip("REC", rec = true))
-        if (!Prefs.osdTech(this) || Cfg.osdMode(this) == Cfg.OSD_MINIMAL) {
-            box.visibility = if (box.childCount > 0) View.VISIBLE else View.GONE
-            return
-        }
-        box.visibility = View.VISIBLE
+        val chips = ArrayList<OsdChip>()
+        val text = getColor(R.color.text)
+        if (activeRecording(ch.id) != null) chips.add(OsdChip("REC", text, rec = true))
         player.videoFormat?.let { f ->
             if (f.width > 0) {
                 val tag = when {
@@ -612,7 +539,7 @@ class LiveActivity : LookActivity() {
                     else -> "SD"
                 }
                 val fps = if (f.frameRate > 0) " %.0f fps".format(Locale.ROOT, f.frameRate) else ""
-                box.addView(chip("$tag  ${f.width}×${f.height}$fps"))
+                chips.add(OsdChip("$tag  ${f.width}×${f.height}$fps", text))
             }
         }
         player.audioFormat?.let { a ->
@@ -626,7 +553,7 @@ class LiveActivity : LookActivity() {
             val chs = when (a.channelCount) {
                 1 -> "mono"; 2 -> "2.0"; 6 -> "5.1"; 8 -> "7.1"; else -> null
             }
-            listOfNotNull(codec, chs).takeIf { it.isNotEmpty() }?.let { box.addView(chip(it.joinToString(" "))) }
+            listOfNotNull(codec, chs).takeIf { it.isNotEmpty() }?.let { chips.add(OsdChip(it.joinToString(" "), text)) }
         }
         osdSignal?.let { j ->
             val sig = num(j, "strength_pct")
@@ -639,10 +566,11 @@ class LiveActivity : LookActivity() {
                     sig?.let { getString(R.string.osd_signal) + " %.0f%%".format(Locale.ROOT, it) },
                     snr?.let { "SNR %.0f dB".format(Locale.ROOT, it) },
                 ).joinToString("  ")
-                box.addView(chip(txt, color))
+                chips.add(OsdChip(txt, color))
             }
         }
-        osdRate?.takeIf { it > 0 }?.let { box.addView(chip(mbit(it), getColor(R.color.blue))) }
+        osdRate?.takeIf { it > 0 }?.let { chips.add(OsdChip(mbit(it), getColor(R.color.blue))) }
+        osdView.setChips(chips)
     }
 
     // ------------------------------------------------------------ tuner card
@@ -664,52 +592,32 @@ class LiveActivity : LookActivity() {
 
     private var lastCardWindow = 0L
 
-    /** Reuses the existing charts and server timestamp synchronization. */
+    /** Builds the card in the chosen style; the charts and their history are kept. */
     private fun applyCardLayout() {
-        val window = Cfg.cardWindow(this).toLong()
+        val style = CardPrefs.style(this)
+        val look = CardPrefs.look(this, style)
+        val window = look.window.toLong()
         if (lastCardWindow != 0L && lastCardWindow != window) {
             // Re-read the server's full history for the new window, keeping the
             // original cross-server reset and late-response protection intact.
             resetCardHistory(resetRate = false)
         }
         lastCardWindow = window
-        spark.window = window
-        cpuSpark.window = window
-        rateSpark.window = window
-        (card.layoutParams as FrameLayout.LayoutParams).apply {
-            width = (Cfg.cardWidth(this@LiveActivity) * resources.displayMetrics.density + 0.5f).toInt()
-            card.layoutParams = this
-        }
-        card.background?.mutate()?.alpha = Cfg.cardOpacity(this) * 255 / 100
-        findViewById<View>(R.id.t_signal_row).visibility = if (Cfg.cardSignal(this)) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.t_cpu_row).visibility = if (Cfg.cardCpu(this)) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.t_rate_row).visibility = if (Cfg.cardRate(this)) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.t_video).visibility = if (Cfg.cardVideo(this)) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.t_details).visibility = if (Cfg.cardDetails(this)) View.VISIBLE else View.GONE
-        val palette = Cfg.cardPalette(this)
-        if (palette == 0) {
-            // Pixel-for-pixel paint configuration of the old chart: the secondary
-            // signal line retains its previous 170/255 alpha and 2 px stroke.
-            spark.restoreSignalDefaults()
-            cpuSpark.setup(Triple(Look.hex(Look.color(this)), 100f, true), Triple("#e8ece9", 100f, false))
-            rateSpark.setup(Triple("#7aa7ff", 0f, true))
-        } else {
-            val (signal, strength, cpu, rate) = if (palette == 1)
-                listOf("#ffb36c", "#ffdf93", "#ff8673", "#ffcf67")
-            else listOf("#d5dad6", "#89938f", "#d5dad6", "#d5dad6")
-            spark.setup(Triple(signal, 35f, false), Triple(strength, 100f, false))
-            cpuSpark.setup(Triple(cpu, 100f, true), Triple("#e8ece9", 100f, false))
-            rateSpark.setup(Triple(rate, 0f, true))
+        if (!cardBuilt || style != tunerCard.style || look != tunerCard.look) {
+            tunerCard.apply(style, look)
+            cardBuilt = true
         }
     }
+
+    private var cardBuilt = false
 
     /** Shows the tuner card for a few seconds, refreshing it every second from the server. */
     private fun showCard(seconds: Int = 8) {
         cardUntil = System.currentTimeMillis() + seconds * 1000L
         if (card.visibility != View.VISIBLE) {
             // charts keep their data; the next poll adds what the server saw meanwhile
-            findViewById<TextView>(R.id.t_name).text = getString(R.string.loading)
-            findViewById<TextView>(R.id.t_stream).text = ""
+            tunerCard.state.loading = true
+            tunerCard.refresh()
             card.visibility = View.VISIBLE
         }
         if (!cardPolling) {
@@ -859,59 +767,44 @@ class LiveActivity : LookActivity() {
         parts.add("buf %.1fs".format(Locale.ROOT, player.totalBufferedDuration / 1000.0))
         if (Players.tunneling(this)) parts.add("tunnel")
         if (decoder.isNotEmpty()) parts.add(decoder.removePrefix("OMX.").removePrefix("c2."))
-        val v = findViewById<TextView>(R.id.t_video)
-        v.text = parts.joinToString(" · ")
-        v.setTextColor(getColor(if (parts.any { it.startsWith("drop") }) R.color.red else R.color.text))
+        tunerCard.state.video = parts.joinToString(" · ")
+        tunerCard.state.videoBad = parts.any { it.startsWith("drop") }
+        tunerCard.refresh()
     }
 
     private fun renderRate(rate: Double?, mux: Long?) {
-        findViewById<TextView>(R.id.t_rate).text = rate?.let { mbit(it) } ?: "–"
-        findViewById<TextView>(R.id.t_rate_sub).text = mux?.takeIf { it > 0 }?.let { "MUX " + mbit(it.toDouble()) } ?: ""
+        tunerCard.state.rate = rate
+        tunerCard.state.mux = mux
+        tunerCard.refresh()
     }
 
     private fun renderCard(t: JSONObject, rate: Double?) {
-        val locked = t.optBoolean("locked", true)
-        val sig = num(t, "strength_pct")
-        val snr = num(t, "snr_db")
-        val dbm = num(t, "strength_dbm")
-        val ber = num(t, "ber")
-        findViewById<View>(R.id.t_lock).backgroundTintList =
-            ColorStateList.valueOf(getColor(if (locked) R.color.green else R.color.red))
-        findViewById<TextView>(R.id.t_name).text = t.optString("input")
-        findViewById<TextView>(R.id.t_stream).text = t.optString("stream")
-        findViewById<TextView>(R.id.t_signal).text =
-            (sig?.let { "%.0f%%".format(Locale.ROOT, it) } ?: "–") + " " + (snr?.let { "%.0fdB".format(Locale.ROOT, it) } ?: "")
-        // server load
-        val cpu = num(t, "server_cpu")
-        val proc = num(t, "server_proc_cpu")
-        val temp = num(t, "server_temp")
-        findViewById<TextView>(R.id.t_cpu).text = cpu?.let { "%.0f%%".format(Locale.ROOT, it) } ?: "–"
-        findViewById<TextView>(R.id.t_cpu_sub).text = listOfNotNull(
-            proc?.let { "dvb %.1f%%".format(Locale.ROOT, it) },
-            temp?.let { "%.0f°C".format(Locale.ROOT, it) },
-        ).joinToString(" ")
-        renderRate(rate, t.optLong("bps"))
-        val lines = ArrayList<String>()
-        listOfNotNull(
-            t.optString("modulation").takeIf { it.isNotEmpty() && it != "null" },
-            t.optString("code_rate").takeIf { it.isNotEmpty() && it != "null" }?.let { "FEC $it" },
-            t.optString("guard_interval").takeIf { it.isNotEmpty() && it != "null" }?.let { "GI $it" },
-            dbm?.let { "%.1f dBm".format(Locale.ROOT, it) },
-        ).takeIf { it.isNotEmpty() }?.let { lines.add(it.joinToString(" · ")) }
-        lines.add(
-            listOfNotNull(
-                ber?.let { "BER %.1e".format(Locale.ROOT, it) },
-                "UNC ${t.optLong("unc")}",
-                "CC ${t.optLong("cc")}",
-                "TEI ${t.optLong("te")}",
-                "${t.optInt("subs")} cl.",
-            ).joinToString(" · "),
-        )
-        // driver timing (simply-dvb 0.1.14+): slow demodulator reads / pauses in the stream
-        if (t.has("read_gap_ms") && !t.isNull("read_gap_ms")) {
-            lines.add("stats ${t.optLong("status_ms")} ms · gap ${t.optLong("read_gap_ms")} ms")
+        fun str(k: String) = t.optString(k).takeIf { it.isNotEmpty() && it != "null" }
+        tunerCard.state.apply {
+            loading = false
+            locked = t.optBoolean("locked", true)
+            name = t.optString("input")
+            stream = t.optString("stream")
+            sig = num(t, "strength_pct")
+            snr = num(t, "snr_db")
+            dbm = num(t, "strength_dbm")
+            ber = num(t, "ber")
+            cpu = num(t, "server_cpu")
+            proc = num(t, "server_proc_cpu")
+            temp = num(t, "server_temp")
+            modulation = str("modulation")
+            fec = str("code_rate")
+            gi = str("guard_interval")
+            unc = t.optLong("unc")
+            cc = t.optLong("cc")
+            tei = t.optLong("te")
+            subs = t.optInt("subs")
+            // driver timing (simply-dvb 0.1.14+): slow demodulator reads / pauses in the stream
+            val timing = t.has("read_gap_ms") && !t.isNull("read_gap_ms")
+            statusMs = if (timing) t.optLong("status_ms") else null
+            gapMs = if (timing) t.optLong("read_gap_ms") else null
         }
-        findViewById<TextView>(R.id.t_details).text = lines.joinToString("\n")
+        renderRate(rate, t.optLong("bps"))
     }
 
     // ------------------------------------------------------------ guide & recording

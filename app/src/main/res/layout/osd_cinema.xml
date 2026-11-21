@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OSD "Cinema" (Cinema Live): no box – a large light title over the picture, a thin progress line and letterbox bars with the channel and clock. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:id="@id/osd_bars" android:layout_width="match_parent" android:layout_height="44dp" android:layout_gravity="top" android:background="#eb000000" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="36dp" android:paddingEnd="36dp">
+        <TextView android:id="@id/osd_bar_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:letterSpacing="0.2" android:textColor="@color/muted" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+        <LinearLayout android:id="@id/o_clock_box" android:layout_width="wrap_content" android:layout_height="wrap_content">
+            <TextView android:id="@id/o_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.05" android:textColor="@color/text" android:textSize="17sp" android:fontFamily="sans-serif-light" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@id/osd_block" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:gravity="bottom" android:orientation="horizontal" android:paddingTop="30dp" android:paddingBottom="30dp">
+        <LinearLayout android:id="@id/osd_panel" android:layout_width="600dp" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <View android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/osd_accent_dot" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/osd_live" android:letterSpacing="0.2" android:textColor="?attr/accent" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@id/osd_inline_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:singleLine="true" android:letterSpacing="0.2" android:textColor="#c3cac5" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+                <ImageView android:id="@id/o_logo" android:layout_width="54dp" android:layout_height="20dp" android:layout_marginStart="10dp" android:contentDescription="@null" android:scaleType="fitStart" />
+            </LinearLayout>
+            <TextView android:id="@id/o_now_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:maxLines="2" android:ellipsize="end" android:lineSpacingMultiplier="0.95" android:textColor="@color/text" android:textSize="33sp" android:fontFamily="sans-serif-light" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@id/o_now_meta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#c3cac5" android:textSize="13sp" />
+                <io.simplytv.osd.OsdBar android:id="@id/o_progress" android:layout_width="160dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" />
+            </LinearLayout>
+            <TextView android:id="@id/o_now_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:lines="2" android:maxLines="2" android:ellipsize="end" android:lineSpacingExtra="3dp" android:textColor="#b9c1bb" android:textSize="14sp" />
+            <LinearLayout android:id="@id/o_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="13dp" android:orientation="horizontal">
+                <LinearLayout android:id="@id/o_next_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/osd_then" android:textColor="@color/text" android:textSize="14sp" />
+                    <TextView android:id="@id/o_next" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:singleLine="true" android:textColor="@color/muted" android:textSize="14sp" />
+                </LinearLayout>
+                <LinearLayout android:id="@id/o_later_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="22dp">
+                    <TextView android:id="@id/o_later" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="@color/muted" android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <LinearLayout android:id="@id/o_chips" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="end" android:orientation="vertical" />
+    </LinearLayout>
+</FrameLayout>
