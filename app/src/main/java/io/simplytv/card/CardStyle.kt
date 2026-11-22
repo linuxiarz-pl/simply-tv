@@ -58,9 +58,9 @@ enum class CardStyle(
     val defaults: CardLook,
 ) {
     CLASSIC("classic", R.string.card_style_classic, R.string.card_style_classic_desc, 1f, CardLook()),
-    METER("meter", R.string.card_style_meter, R.string.card_style_meter_desc, 1.55f,
+    METER("meter", R.string.card_style_meter, R.string.card_style_meter_desc, 1.3f,
         CardLook(panel = Panel.SOLID, radius = 0, charts = false)),
-    GAUGES("gauges", R.string.card_style_gauges, R.string.card_style_gauges_desc, 1.25f,
+    GAUGES("gauges", R.string.card_style_gauges, R.string.card_style_gauges_desc, 1.15f,
         CardLook(panel = Panel.TRANSLUCENT, radius = 16, charts = false)),
     CHARTS("charts", R.string.card_style_charts, R.string.card_style_charts_desc, 1.7f,
         CardLook(panel = Panel.TRANSLUCENT, radius = 16)),

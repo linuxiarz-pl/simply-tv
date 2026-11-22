@@ -17,6 +17,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import io.simplytv.AutoStart
+import io.simplytv.Prefs
 import io.simplytv.R
 import io.simplytv.Server
 import io.simplytv.ServerConfig
@@ -103,6 +104,46 @@ class MainActivity : LookActivity() {
         if (findViewById<View>(R.id.surf_list) != null) features.add(SurfHome(this))
         if (findViewById<View>(R.id.wall_grid) != null) features.add(WallHome(this))
         if (findViewById<View>(R.id.amb_player) != null) features.add(AmbientHome(this))
+        // "The app icon opens: live TV" – the player goes on top, Back returns here
+        openLive = savedInstanceState == null && fromLauncher(intent)
+    }
+
+    /** Set when the app icon should go straight to the player; done in onResume. */
+    private var openLive = false
+    /** The user left with HOME, so the next tap on the icon brings this screen back. */
+    private var leftByHome = false
+
+    private fun fromLauncher(i: Intent?) = i?.action == Intent.ACTION_MAIN &&
+        (i.hasCategory(Intent.CATEGORY_LAUNCHER) || i.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
+
+    /** Our own screens (player, guide, settings…) also trigger onUserLeaveHint: not HOME. */
+    private var startingOwn = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        startingOwn = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!startingOwn) leftByHome = true
+    }
+
+    /** Back on the home screen closes the app (instead of only hiding it). */
+    @Deprecated("Activity without the OnBackInvokedCallback opt-in")
+    override fun onBackPressed() {
+        finish()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (leftByHome) openLive = true
+        leftByHome = false
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (fromLauncher(intent)) openLive = true
     }
 
     /** CH+ / CH- (PAGE and media next/previous on remotes without them) zap the live previews. */
@@ -162,6 +203,16 @@ class MainActivity : LookActivity() {
 
     override fun onResume() {
         super.onResume()
+        startingOwn = false
+        leftByHome = false
+        if (openLive) {
+            openLive = false
+            if (Prefs.launchLive(this) && ServerConfig.all(this).any { it.configured }) {
+                startActivity(Intent(this, LiveActivity::class.java))
+                overridePendingTransition(0, 0)
+                return
+            }
+        }
         if (ServerConfig.all(this).isEmpty() && !askedSetup) {
             askedSetup = true
             startActivity(Intent(this, SetupActivity::class.java))

@@ -444,4 +444,8 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="card_power">moc</string>
     <string name="card_clients">klienci</string>
     <string name="card_last">ostatnie %1$s</string>
+    <string name="launch_action">Ikona aplikacji otwiera</string>
+    <string name="launch_action_desc">Co się dzieje po wybraniu simply-tv z siatki aplikacji: ekran główny albo od razu telewizja na żywo z ostatnim kanałem (Wstecz wraca do ekranu głównego)</string>
+    <string name="launch_home">Ekran główny</string>
+    <string name="launch_live">Telewizję na żywo</string>
 </resources>

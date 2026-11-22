@@ -6,6 +6,7 @@ import io.simplytv.osd.OsdChip
 import io.simplytv.osd.OsdData
 import io.simplytv.osd.OsdPrefs
 import io.simplytv.card.CardPrefs
+import io.simplytv.card.CardStyle
 import io.simplytv.card.TunerCard
 import android.app.Activity
 import android.app.AlertDialog
@@ -230,7 +231,7 @@ class LiveActivity : LookActivity() {
         tuneSeq++
         hideOsd()
         cardUntil = 0
-        card.visibility = View.GONE
+        hideCard()
         cardPolling = false
         cardPollGeneration++
         resetCardHistory(resetRate = true)
@@ -594,8 +595,14 @@ class LiveActivity : LookActivity() {
 
     /** Builds the card in the chosen style; the charts and their history are kept. */
     private fun applyCardLayout() {
-        val style = CardPrefs.style(this)
-        val look = CardPrefs.look(this, style)
+        val chosen = CardPrefs.style(this)
+        val style = if (cardExpanded) CardStyle.CHARTS else chosen
+        val look = CardPrefs.look(this, style).let {
+            if (!cardExpanded) it
+            // expanded: every chart, full width, in the corner of the chosen card
+            else it.copy(signal = true, cpu = true, rate = true, charts = true, details = true,
+                width = 2, corner = CardPrefs.look(this, chosen).corner)
+        }
         val window = look.window.toLong()
         if (lastCardWindow != 0L && lastCardWindow != window) {
             // Re-read the server's full history for the new window, keeping the
@@ -610,6 +617,30 @@ class LiveActivity : LookActivity() {
     }
 
     private var cardBuilt = false
+    /** The card shows the full charts (second press of INFO / the card shortcut). */
+    private var cardExpanded = false
+
+    /** Card hidden → shown; shown → full charts; full charts → back to the chosen card and hidden. */
+    private fun cycleCard(seconds: Int) {
+        when {
+            card.visibility != View.VISIBLE -> showCard(seconds)
+            !cardExpanded -> {
+                cardExpanded = true
+                applyCardLayout()
+                showCard(maxOf(seconds, 20))
+            }
+            else -> hideCard()
+        }
+    }
+
+    private fun hideCard() {
+        cardUntil = 0
+        card.visibility = View.GONE
+        if (cardExpanded) {
+            cardExpanded = false
+            applyCardLayout()
+        }
+    }
 
     /** Shows the tuner card for a few seconds, refreshing it every second from the server. */
     private fun showCard(seconds: Int = 8) {
@@ -629,7 +660,7 @@ class LiveActivity : LookActivity() {
     private fun pollCard(generation: Int) {
         if (generation != cardPollGeneration) return
         if (!active || System.currentTimeMillis() > cardUntil || isFinishing) {
-            card.visibility = View.GONE
+            hideCard()
             cardPolling = false
             return
         }
@@ -828,7 +859,7 @@ class LiveActivity : LookActivity() {
         listPanel.visibility = View.GONE
         hideOsd()
         cardUntil = 0
-        card.visibility = View.GONE
+        hideCard()
         grid.setData(channels, events, chIndex.coerceAtLeast(0))
         grid.visibility = View.VISIBLE
         grid.requestFocus()
@@ -1002,7 +1033,7 @@ class LiveActivity : LookActivity() {
                 showOsd(seconds = maxOf(Prefs.osdSeconds(this), 10))
                 if (tunerInfo) showCard()
             }
-            Cfg.SHOW_CARD -> showCard(seconds = 10)
+            Cfg.SHOW_CARD -> cycleCard(10)
             Cfg.OPEN_LIST -> openList()
             Cfg.OPEN_GUIDE -> openGuide(index)
             Cfg.CHOOSE_SERVER -> chooseServer()
@@ -1074,7 +1105,18 @@ class LiveActivity : LookActivity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> openList()
             KeyEvent.KEYCODE_DPAD_RIGHT -> openGuide(index)
             // INFO / left: OSD on or off (and the tuner card, if it is switched on)
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_DPAD_LEFT -> {
+            // INFO with the tuner card on screen: full charts, then everything off
+            KeyEvent.KEYCODE_INFO -> {
+                if (card.visibility == View.VISIBLE) {
+                    if (cardExpanded) { hideCard(); hideOsd() } else cycleCard(20)
+                } else if (osd.visibility == View.VISIBLE) {
+                    hideOsd()
+                } else {
+                    showOsd(seconds = maxOf(Prefs.osdSeconds(this), 10))
+                    if (tunerInfo) showCard()
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (osd.visibility == View.VISIBLE) {
                     hideOsd()
                 } else {

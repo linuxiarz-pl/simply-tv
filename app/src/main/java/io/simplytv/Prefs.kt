@@ -16,6 +16,9 @@ object Prefs {
     /** Detailed tuner card (top right) on every channel change. */
     fun tunerCard(ctx: Context) = p(ctx).getBoolean("tuner_info", false)
 
+    /** The app icon opens the player (last channel) instead of the home screen. */
+    fun launchLive(ctx: Context) = p(ctx).getBoolean("launch_live", false)
+
     fun set(ctx: Context, key: String, value: Boolean) = p(ctx).edit().putBoolean(key, value).apply()
     fun set(ctx: Context, key: String, value: Int) = p(ctx).edit().putInt(key, value).apply()
     fun bool(ctx: Context, key: String, def: Boolean) = p(ctx).getBoolean(key, def)

@@ -445,4 +445,8 @@ Easiest: enter just the address and choose “Pair with QR code” – scan it w
     <string name="card_power">power</string>
     <string name="card_clients">clients</string>
     <string name="card_last">last %1$s</string>
+    <string name="launch_action">App icon opens</string>
+    <string name="launch_action_desc">What happens after choosing simply-tv in the app grid: the home screen or live TV on the last channel (Back returns to the home screen)</string>
+    <string name="launch_home">Home screen</string>
+    <string name="launch_live">Live TV</string>
 </resources>

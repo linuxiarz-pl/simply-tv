@@ -116,6 +116,13 @@ class SettingsActivity : LookActivity() {
 
         section(R.string.set_sec_start)
         row(
+            R.drawable.ic_play, getString(R.string.launch_action), getString(R.string.launch_action_desc),
+            value = { getString(if (Prefs.launchLive(this)) R.string.launch_live else R.string.launch_home) to null },
+        ) {
+            Prefs.set(this, "launch_live", !Prefs.launchLive(this))
+            rebuild()
+        }
+        row(
             R.drawable.ic_play, getString(R.string.autostart), getString(R.string.set_autostart_desc),
             value = {
                 val on = AutoStart.enabled(this)

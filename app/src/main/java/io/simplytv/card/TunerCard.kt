@@ -186,7 +186,12 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
 
     private fun tv(sp: Float, color: Int, mono: Boolean = false, weight: Int = 0, condensed: Boolean = false): TextView =
         TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * sc * (if (style == CardStyle.CLASSIC) 1f else 4f / 3f))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * sc * when (style) {
+                CardStyle.CLASSIC -> 1f
+                CardStyle.METER -> 1.1f
+                CardStyle.GAUGES -> 1.15f
+                else -> 4f / 3f
+            })
             setTextColor(color)
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
@@ -229,7 +234,7 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
     private fun fill() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     private fun weight(w: Float = 1f, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT) = LinearLayout.LayoutParams(0, h, w)
 
-    private fun ViewGroup.add(v: View, lp: ViewGroup.LayoutParams = fill(), top: Int = 0): View {
+    private fun ViewGroup.add(v: View, lp: ViewGroup.LayoutParams = (v.layoutParams as? LinearLayout.LayoutParams) ?: fill(), top: Int = 0): View {
         if (top != 0 && lp is ViewGroup.MarginLayoutParams) lp.topMargin = dp(top)
         addView(v, lp)
         return v
@@ -330,15 +335,15 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
 
         if (look.signal) {
             c.add(line(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
-            val box = vbox(6).apply { setPadding(dp(10), dp(8), dp(10), dp(2)) }
+            val box = vbox(5).apply { setPadding(dp(10), dp(7), dp(10), dp(2)) }
             fun meterRow(label: Int, color: Int, warn: Boolean, frac: () -> Float, value: TextView) {
                 val r = hbox(9)
                 r.add(tv(7.5f, cMuted, weight = 700, condensed = true).apply { setText(label); letterSpacing = 0.1f },
                     LinearLayout.LayoutParams(dp(57 * sc), ViewGroup.LayoutParams.WRAP_CONTENT))
                 val m = CardMeter(ctx).apply { this.color = color; this.warn = if (warn) 0xffe7c45c.toInt() else 0 }
                 updates.add { m.fraction = frac() }
-                r.add(m, weight(1f, dp(9 * sc)))
-                r.add(value.apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(100 * sc), ViewGroup.LayoutParams.WRAP_CONTENT))
+                r.add(m, weight(1f, dp(7 * sc)))
+                r.add(value.apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(86 * sc), ViewGroup.LayoutParams.WRAP_CONTENT))
                 box.add(r)
             }
             meterRow(R.string.card_strength, cSig, false, { ((state.sig ?: 0.0) / 100).toFloat() },
@@ -354,15 +359,16 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
                 })
             meterRow(R.string.card_quality, cSig, true, { ((state.snr ?: 0.0) / 40).toFloat() },
                 tv(10f, cSnr, mono = true).bind { text = "SNR " + db(state.snr) + " dB" })
-            if (look.charts) box.add(chart(sig, 22f))
+            if (look.charts) box.add(chart(sig, 14f))
             c.add(box)
         }
         val strip = hbox().apply { gravity = Gravity.NO_GRAVITY }
-        fun cell(label: String, value: TextView, w: Float) {
+        fun cell(label: String, value: TextView, w: Float, sp: SparkView? = null) {
             if (strip.childCount > 0) strip.add(line(), LinearLayout.LayoutParams(dp(1), ViewGroup.LayoutParams.MATCH_PARENT))
             val cl = vbox().apply { setPadding(dp(10), dp(5), dp(10), dp(5)) }
             cl.add(tv(7f, cMuted, mono = true).apply { text = label })
             cl.add(value, top = 1)
+            if (sp != null && look.charts) cl.add(chart(sp, 14f), top = 3)
             strip.add(cl, weight(w))
         }
         if (look.cpu) cell(ctx.getString(R.string.card_cpu_short), tv(10.5f, cCpu, mono = true).bind {
@@ -374,8 +380,8 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
                 b.setSpan(RelativeSizeSpan(0.7f), s, b.length, 0)
             }
             text = b
-        }, 1f)
-        if (look.rate) cell(ctx.getString(R.string.card_stream_short), tv(10.5f, cRate, mono = true).bind { text = mbit(state.rate) }, 1f)
+        }, 1f, cpu)
+        if (look.rate) cell(ctx.getString(R.string.card_stream_short), tv(10.5f, cRate, mono = true).bind { text = mbit(state.rate) }, 1f, rate)
         cell("BER · UNC · CC", tv(8.5f, cSoft, mono = true).bind { text = "${ber()} · ${state.unc} · ${state.cc}" }, 1.4f)
         c.add(line(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)), top = 6)
         c.add(strip)
@@ -401,7 +407,7 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
         val row = hbox().apply { gravity = Gravity.CENTER }
         fun gauge(label: Int, color: Int, frac: () -> Float, value: () -> String, unit: String) {
             val cell = vbox().apply { gravity = Gravity.CENTER_HORIZONTAL }
-            val size = dp(62 * sc)
+            val size = dp(54 * sc)
             val f = FrameLayout(ctx)
             val g = CardGauge(ctx).apply { this.color = color }
             updates.add { g.fraction = frac() }
@@ -424,7 +430,14 @@ class TunerCard(private val ctx: Context, private val host: FrameLayout) {
             ((state.rate ?: 0.0) / top).toFloat()
         }, { state.rate?.let { "%.1f".format(Locale.ROOT, it / 1e6) } ?: "–" }, "Mb/s")
         if (row.childCount > 0) c.add(row, top = 8)
-        if (look.charts && look.signal) c.add(chart(sig, 24f), top = 6)
+        if (look.charts) {
+            // one small chart under each gauge group: signal + SNR share theirs
+            val charts = hbox(8)
+            if (look.signal) charts.add(sig, weight(2f, dp(16 * sc)))
+            if (look.cpu) charts.add(cpu, weight(1f, dp(16 * sc)))
+            if (look.rate) charts.add(rate, weight(1f, dp(16 * sc)))
+            if (charts.childCount > 0) c.add(charts, top = 6)
+        }
         c.add(tv(7.5f, cMuted).bind { text = if (state.loading) "" else state.stream }, top = 7)
         if (look.video) c.add(tv(8f, cSoft).bind { text = state.video; setTextColor(if (state.videoBad) cRed else cSoft) }, top = 4)
         if (look.details) c.add(tv(7.5f, cMuted).apply { isSingleLine = false; setLineSpacing(d, 1f) }
