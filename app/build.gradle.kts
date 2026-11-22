@@ -20,8 +20,8 @@ android {
         applicationId = "io.simplytv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 30
-        versionName = "0.15.2"
+        versionCode = 31
+        versionName = "0.16.0"
     }
 
     signingConfigs {
@@ -64,5 +64,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.zxing:core:3.5.3")
+    // SVG channel logos (the TV app accepts bitmaps only)
+    implementation("com.caverock:androidsvg-aar:1.4")
     testImplementation("junit:junit:4.13.2")
 }

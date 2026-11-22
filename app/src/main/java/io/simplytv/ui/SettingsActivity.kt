@@ -20,6 +20,7 @@ import io.simplytv.AutoStart
 import io.simplytv.Prefs
 import io.simplytv.R
 import io.simplytv.ServerConfig
+import io.simplytv.tif.SyncWorker
 
 /**
  * Settings: OSD, player, start-up and servers. Rows on the right; the left column explains
@@ -69,6 +70,48 @@ class SettingsActivity : LookActivity() {
                 else getString(s.title)) to null
             }) {
             startActivity(Intent(this, CardLookActivity::class.java))
+        }
+
+        section(R.string.set_sec_tif)
+        toggle(R.drawable.ic_tv, R.string.tunneling, R.string.set_tif_tunneling_desc, "tif_tunneling", true)
+        choice(
+            R.drawable.ic_antenna, R.string.set_tif_buffer, R.string.set_tif_buffer_desc,
+            value = { getString(R.string.set_seconds_f, Prefs.tifBufferMs(this) / 1000f) },
+        ) {
+            val o = Prefs.TIF_BUFFERS
+            Prefs.set(this, "tif_buffer_ms", o[(o.indexOf(Prefs.tifBufferMs(this)) + 1) % o.size])
+        }
+        row(R.drawable.ic_logo, getString(R.string.set_tif_logos), logoDesc(), value = {
+            val on = Prefs.tifLogos(this)
+            getString(if (on) R.string.on else R.string.off) to on
+        }) { Prefs.set(this, "tif_logos", !Prefs.tifLogos(this)); resync() }
+        choice(
+            R.drawable.ic_guide, R.string.set_tif_epg, R.string.set_tif_epg_desc,
+            value = { Prefs.tifEpgDays(this).let { if (it == 0) getString(R.string.off) else getString(R.string.set_days, it) } },
+        ) {
+            val o = Prefs.TIF_EPG_DAYS
+            Prefs.set(this, "tif_epg_days", o[(o.indexOf(Prefs.tifEpgDays(this)) + 1) % o.size])
+            resync()
+        }
+        row(R.drawable.ic_antenna, getString(R.string.set_tif_radio), getString(R.string.set_tif_radio_desc), value = {
+            val on = Prefs.tifRadio(this)
+            getString(if (on) R.string.on else R.string.off) to on
+        }) { Prefs.set(this, "tif_radio", !Prefs.tifRadio(this)); resync() }
+        row(R.drawable.ic_recordings, getString(R.string.set_tif_recordings), getString(R.string.set_tif_recordings_desc), value = {
+            val on = Prefs.tifRecordings(this)
+            getString(if (on) R.string.on else R.string.off) to on
+        }) { Prefs.set(this, "tif_recordings", !Prefs.tifRecordings(this)); resync() }
+        choice(
+            R.drawable.ic_sync, R.string.set_sync_every, R.string.set_sync_every_desc,
+            value = { getString(R.string.set_hours, Prefs.syncHours(this)) },
+        ) {
+            val o = Prefs.SYNC_HOURS
+            Prefs.set(this, "sync_hours", o[(o.indexOf(Prefs.syncHours(this)) + 1) % o.size])
+            SyncWorker.schedule(this)
+        }
+        row(R.drawable.ic_sync, getString(R.string.set_sync_now), getString(R.string.set_sync_now_desc), value = { lastSync() to null }) {
+            SyncWorker.now(this)
+            Toast.makeText(this, R.string.set_sync_started, Toast.LENGTH_SHORT).show()
         }
 
         section(R.string.personal_remote)
@@ -166,6 +209,30 @@ class SettingsActivity : LookActivity() {
 
     /** Applies a new look right away; the focus stays on the changed row. */
     private fun rebuild() = recreate()
+
+    /** Settings that change what is handed to the TV app take effect with a sync. */
+    private fun resync() = SyncWorker.now(this)
+
+    private fun syncPrefs() = getSharedPreferences("sync", MODE_PRIVATE)
+
+    private fun lastSync(): String {
+        val p = syncPrefs()
+        val at = p.getLong("last", 0)
+        if (at == 0L) return "–"
+        val t = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(at))
+        return if (p.getString("error", null) != null) getString(R.string.set_sync_last_err, t) else t
+    }
+
+    /** Description of the logo row with the result of the last sync. */
+    private fun logoDesc(): String {
+        val p = syncPrefs()
+        val sb = StringBuilder(getString(R.string.set_tif_logos_desc))
+        if (p.contains("logos_ok")) {
+            sb.append("\n\n").append(getString(R.string.set_tif_logos_status, p.getInt("logos_ok", 0), p.getInt("logos_total", 0)))
+            p.getString("logos_error", null)?.let { sb.append("\n").append(getString(R.string.set_tif_logos_error, it)) }
+        }
+        return sb.toString()
+    }
 
     override fun onResume() {
         super.onResume()

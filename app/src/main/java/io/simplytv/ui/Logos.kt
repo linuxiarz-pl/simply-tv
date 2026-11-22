@@ -2,7 +2,6 @@ package io.simplytv.ui
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -32,7 +31,7 @@ object Logos {
         if (synchronized(missing) { url in missing }) return
         pool.execute {
             val bmp = try {
-                Server.download(url, auth = srv)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                Server.download(url, auth = srv)?.let { io.simplytv.LogoBitmap.decode(it, 256) }
             } catch (_: Exception) {
                 null
             }

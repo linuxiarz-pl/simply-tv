@@ -16,7 +16,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-data class HChannel(val id: Long, val number: Int, val name: String, val icon: String, val nextEventId: Long?)
+data class HChannel(val id: Long, val number: Int, val name: String, val icon: String, val nextEventId: Long?, val radio: Boolean = false)
 data class HEvent(
     val id: Long,
     val channelId: Long,
@@ -41,7 +41,7 @@ data class HDvr(
 )
 
 /** Everything the server announced in one metadata sync. */
-class Snapshot(val channels: List<HChannel>, val events: List<HEvent>, val dvr: List<HDvr>)
+data class Snapshot(val channels: List<HChannel>, val events: List<HEvent>, val dvr: List<HDvr>)
 
 /**
  * Copies channels, logos, the programme guide and recordings from the server into
@@ -49,6 +49,11 @@ class Snapshot(val channels: List<HChannel>, val events: List<HEvent>, val dvr: 
  */
 object EpgSync {
     private const val TAG = "EpgSync"
+
+    class LogoStats(var ok: Int = 0, var total: Int = 0, var error: String? = null)
+
+    /** Logos handed to the TV in the last sync (for Settings). */
+    private var logos = LogoStats()
 
     fun inputId(ctx: Context): String =
         TvContract.buildInputId(ComponentName(ctx, SimplyTvInputService::class.java))
@@ -74,6 +79,7 @@ object EpgSync {
                         name = m.str("channelName") ?: "",
                         icon = m.str("channelIcon") ?: "",
                         nextEventId = m.long("nextEventId"),
+                        radio = m.maps("services").any { it.str("type").equals("Radio", true) },
                     ),
                 )
                 "eventAdd" -> events.add(event(m))
@@ -147,10 +153,15 @@ object EpgSync {
         var events = 0
         var recordings = 0
         val fresh = HashMap<String, Snapshot>()
+        val epgDays = io.simplytv.Prefs.tifEpgDays(ctx)
+        val withRadio = io.simplytv.Prefs.tifRadio(ctx)
+        val withRecordings = io.simplytv.Prefs.tifRecordings(ctx)
+        logos = LogoStats()
         val per = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE).edit()
         for (srv in enabled) {
             try {
-                val snap = fetch(ctx, server = srv)
+                val all = fetch(ctx, epgDays = maxOf(epgDays, 1), withEpg = epgDays > 0, server = srv)
+                val snap = if (withRadio) all else all.copy(channels = all.channels.filter { !it.radio })
                 fresh[srv.id] = snap
                 // per server, for the start screen's server list
                 per.putLong("last_${srv.id}", System.currentTimeMillis())
@@ -174,18 +185,21 @@ object EpgSync {
         for (srv in enabled) {
             val snap = fresh[srv.id] ?: continue
             val rows = writeChannels(ctx, srv, snap.channels)
-            writePrograms(ctx, srv, rows, snap.events)
-            writeRecordings(ctx, srv, rows, snap.dvr)
+            writePrograms(ctx, srv, rows, if (epgDays > 0) snap.events else emptyList())
+            if (withRecordings) writeRecordings(ctx, srv, rows, snap.dvr)
             channels += snap.channels.size
             events += snap.events.size
             recordings += snap.dvr.size
         }
-        removeRecordingsOf(ctx, keepServers)
+        removeRecordingsOf(ctx, if (withRecordings) keepServers else emptySet())
         val e = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE).edit()
             .putLong("last", System.currentTimeMillis())
             .putInt("channels", channels)
             .putInt("events", events)
             .putInt("recordings", recordings)
+            .putInt("logos_ok", logos.ok)
+            .putInt("logos_total", logos.total)
+            .putString("logos_error", logos.error)
         if (errors.isEmpty()) e.remove("error") else e.putString("error", errors.joinToString("; "))
         e.apply()
         if (enabled.isNotEmpty() && fresh.isEmpty()) throw IllegalStateException(errors.joinToString("; "))
@@ -222,7 +236,7 @@ object EpgSync {
                 put(TvContract.Channels.COLUMN_ORIGINAL_NETWORK_ID, 0)
                 put(TvContract.Channels.COLUMN_TRANSPORT_STREAM_ID, 0)
                 put(TvContract.Channels.COLUMN_TYPE, TvContract.Channels.TYPE_OTHER)
-                put(TvContract.Channels.COLUMN_SERVICE_TYPE, TvContract.Channels.SERVICE_TYPE_AUDIO_VIDEO)
+                put(TvContract.Channels.COLUMN_SERVICE_TYPE, if (ch.radio) TvContract.Channels.SERVICE_TYPE_AUDIO else TvContract.Channels.SERVICE_TYPE_AUDIO_VIDEO)
                 put(TvContract.Channels.COLUMN_SEARCHABLE, 1)
                 put(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID, k)
                 put(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_DATA, ch.icon.toByteArray())
@@ -242,13 +256,16 @@ object EpgSync {
         // channels removed on the server
         for ((k, row) in existing) if (k !in keep) cr.delete(TvContract.buildChannelUri(row), null, null)
         // logos (best effort, outside the critical path)
-        for (ch in channels) {
+        if (io.simplytv.Prefs.tifLogos(ctx)) for (ch in channels) {
             val row = result[ch.id] ?: continue
             val url = Server.iconUrl(ctx, ch.icon, srv) ?: continue
+            logos.total++
             try {
                 downloadLogo(ctx, url, TvContract.buildChannelLogoUri(row), srv)
+                logos.ok++
             } catch (e: Exception) {
-                Log.w(TAG, "logo of ${ch.name} ($url): ${e.message}")
+                logos.error = "${ch.name}: ${e.message}"
+                Log.w(TAG, "logo of ${ch.name} (${Uri.parse(url).buildUpon().clearQuery()}): ${e.message}")
             }
         }
         return result
@@ -260,13 +277,8 @@ object EpgSync {
      */
     private fun downloadLogo(ctx: Context, url: String, target: Uri, srv: io.simplytv.ServerConfig) {
         val bytes = Server.download(url, auth = srv) ?: throw IllegalStateException("download failed")
-        var bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            ?: throw IllegalStateException("not a bitmap (SVG?)")
-        val max = 512
-        if (bmp.width > max || bmp.height > max) {
-            val k = max.toFloat() / maxOf(bmp.width, bmp.height)
-            bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1), true)
-        }
+        val bmp = io.simplytv.LogoBitmap.decode(bytes, 512)
+            ?: throw IllegalStateException(if (io.simplytv.LogoBitmap.isSvg(bytes)) "unreadable SVG" else "not an image")
         ctx.contentResolver.openOutputStream(target)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             ?: throw IllegalStateException("TV database refused the logo")
     }

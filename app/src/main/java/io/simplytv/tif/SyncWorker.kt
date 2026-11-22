@@ -36,10 +36,11 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         fun schedule(ctx: Context) {
-            val req = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
+            val hours = io.simplytv.Prefs.syncHours(ctx).toLong()
+            val req = PeriodicWorkRequestBuilder<SyncWorker>(hours, TimeUnit.HOURS)
                 .setConstraints(network)
                 .build()
-            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, req) // UPDATE: applies a changed interval
         }
 
         fun now(ctx: Context) {

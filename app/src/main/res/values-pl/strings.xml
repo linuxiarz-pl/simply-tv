@@ -128,7 +128,7 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="set_osd_desc_desc">Dwie linie o bieżącej audycji</string>
     <string name="set_tuner_card">Karta tunera przy zmianie kanału</string>
     <string name="set_tuner_card_desc">Szczegółowa karta (prawy górny róg): wykresy sygnału, CPU serwera, przepływność, błędy. NIEBIESKI przełącza ją podczas oglądania.</string>
-    <string name="set_tunneling_desc">Telewizor sam dekoduje i synchronizuje obraz, jak własny tuner. Wyłącz, jeśli na jakimś kanale nie ma obrazu.</string>
+    <string name="set_tunneling_desc">Telewizor sam dekoduje i synchronizuje obraz, jak własny tuner – w odtwarzaczu simply-tv (aplikacja TV systemu ma osobny przełącznik). Zapobiega klatkowaniu kanałów z przeplotem (DVB-T). Wyłącz, jeśli na jakimś kanale nie ma obrazu.</string>
     <string name="set_autostart_desc">Otwiera odtwarzacz na ostatnim kanale po starcie lub wybudzeniu telewizora</string>
     <string name="set_servers">Zarządzaj serwerami</string>
     <string name="set_servers_desc">Dodawanie, przełączanie i usuwanie serwerów oraz wybór, które zasilają aplikację TV</string>
@@ -448,4 +448,27 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="launch_action_desc">Co się dzieje po wybraniu simply-tv z siatki aplikacji: ekran główny albo od razu telewizja na żywo z ostatnim kanałem (Wstecz wraca do ekranu głównego)</string>
     <string name="launch_home">Ekran główny</string>
     <string name="launch_live">Telewizję na żywo</string>
+    <string name="set_sec_tif">Aplikacja TV systemu</string>
+    <string name="set_tif_tunneling_desc">Jak systemowa aplikacja TV (kanały przekazane przez simply-tv) odtwarza obraz. Przy tunelowaniu telewizor sam go dekoduje i synchronizuje, jak własny tuner – to zapobiega klatkowaniu po chwili na kanałach z przeplotem (DVB-T). Wyłącz, jeśli któryś kanał nie ma tam obrazu. Działa od następnej zmiany kanału.</string>
+    <string name="set_tif_buffer">Bufor startowy</string>
+    <string name="set_tif_buffer_desc">Ile strumienia aplikacja TV zbiera przed pokazaniem obrazu. Dłuższy startuje trochę wolniej, ale przetrwa wolne lub nierówne łącze – przydaje się przy serwerze poza domem. Działa od następnej zmiany kanału.</string>
+    <string name="set_tif_logos">Logo kanałów</string>
+    <string name="set_tif_logos_desc">Przekazuje logo z serwera do systemowej aplikacji TV (PNG, JPEG, WebP i SVG – telewizor dostaje je jako obrazki). Zmienione logo aplikacja TV może pokazać dopiero po ponownym uruchomieniu.</string>
+    <string name="set_tif_logos_status">Ostatnia synchronizacja: przekazano %1$d z %2$d logo.</string>
+    <string name="set_tif_logos_error">Ostatni problem – %1$s</string>
+    <string name="set_tif_epg">Przewodnik po programach</string>
+    <string name="set_tif_epg_desc">Ile dni przewodnika trafia do aplikacji TV. Serwer może mieć mniej. Wyłączony – tylko kanały.</string>
+    <string name="set_tif_radio">Kanały radiowe</string>
+    <string name="set_tif_radio_desc">Pokazuje stacje radiowe z serwera w aplikacji TV (jako kanały tylko z dźwiękiem).</string>
+    <string name="set_tif_recordings">Nagrania</string>
+    <string name="set_tif_recordings_desc">Pokazuje gotowe nagrania z serwera w aplikacji TV, skąd można je odtworzyć.</string>
+    <string name="set_sync_every">Synchronizuj co</string>
+    <string name="set_sync_every_desc">Jak często w tle odświeżane są kanały, przewodnik i nagrania.</string>
+    <string name="set_sync_now">Synchronizuj teraz</string>
+    <string name="set_sync_now_desc">Od razu odświeża kanały, logo, przewodnik i nagrania w aplikacji TV. Wartość to godzina ostatniej synchronizacji.</string>
+    <string name="set_sync_started">Synchronizuję…</string>
+    <string name="set_sync_last_err">%1$s (z błędami)</string>
+    <string name="set_days">%1$d dni</string>
+    <string name="set_hours">%1$d h</string>
+    <string name="set_seconds_f">%1$.1f s</string>
 </resources>

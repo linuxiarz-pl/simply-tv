@@ -54,7 +54,7 @@ object Players {
     /** Tunnelled playback (the TV's own A/V sync path) – on by default for the own player. */
     fun tunneling(ctx: Context) = ctx.getSharedPreferences("live", Context.MODE_PRIVATE).getBoolean("tunneling", true)
 
-    fun create(ctx: Context, live: Boolean, meter: ByteMeter? = null, tunneling: Boolean = false): ExoPlayer {
+    fun create(ctx: Context, live: Boolean, meter: ByteMeter? = null, tunneling: Boolean = false, startBufferMs: Int = 1500): ExoPlayer {
         val extractors = DefaultExtractorsFactory()
             .setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
             .setTsExtractorFlags(
@@ -72,12 +72,13 @@ object Players {
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // live TV: start quickly, keep a few seconds in reserve against network hiccups
+        val start = startBufferMs.coerceIn(500, 10000)
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                if (live) 3000 else 15000,
-                if (live) 20000 else 50000,
-                if (live) 1500 else 2500,
-                if (live) 3000 else 5000,
+                if (live) maxOf(3000, start * 2) else 15000,
+                if (live) maxOf(20000, start * 4) else 50000,
+                if (live) start else 2500,
+                if (live) maxOf(3000, start * 2) else 5000,
             )
             .build()
         // Tunnelling hands decoding, A/V sync and frame release to the TV's video pipeline

@@ -28,6 +28,7 @@ import androidx.media3.ui.SubtitleView
 import io.simplytv.R
 import io.simplytv.Server
 import io.simplytv.ServerConfig
+import io.simplytv.Prefs
 import io.simplytv.htsp.HtsMsg
 import io.simplytv.player.PlaybackRecovery
 import io.simplytv.player.Players
@@ -65,7 +66,26 @@ class SimplyTvInputService : TvInputService() {
         private val main = Handler(Looper.getMainLooper())
         private val recovery = PlaybackRecovery(main)
         private val io = Executors.newSingleThreadExecutor()
-        private val player = Players.create(ctx, live = true).also { it.addListener(this) }
+        private var surface: Surface? = null
+        private var volume = 1f
+        private var captions = true
+
+        /** Settings the player was made with (Settings → System TV app); a change rebuilds it on the next tune. */
+        private fun playerConfig() = "${Prefs.tifTunneling(ctx)}/${Prefs.tifBufferMs(ctx)}"
+        private var config = playerConfig()
+
+        // Tunnelled by default: without it, interlaced (50i) DVB-T broadcasts on some TV SoCs
+        // start dropping frames after a while while the sound keeps playing.
+        private fun makePlayer() = Players.create(
+            ctx, live = true, tunneling = Prefs.tifTunneling(ctx), startBufferMs = Prefs.tifBufferMs(ctx),
+        ).also {
+            it.addListener(this)
+            it.setVideoSurface(surface)
+            it.volume = volume
+            it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captions).build()
+        }
+        private var player = makePlayer()
         private var subtitles: SubtitleView? = null
         private var current: Uri? = null
         private var released = false
@@ -92,15 +112,18 @@ class SimplyTvInputService : TvInputService() {
         }
 
         override fun onSetSurface(surface: Surface?): Boolean {
+            this.surface = surface
             player.setVideoSurface(surface)
             return true
         }
 
         override fun onSetStreamVolume(volume: Float) {
+            this.volume = volume
             player.volume = volume
         }
 
         override fun onSetCaptionEnabled(enabled: Boolean) {
+            captions = enabled
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build()
         }
@@ -112,8 +135,17 @@ class SimplyTvInputService : TvInputService() {
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
             notifyTimeShiftStatusChanged(TvInputManager.TIME_SHIFT_STATUS_UNSUPPORTED)
             player.stop()
+            rebuildIfChanged()
             start(channelUri)
             return true
+        }
+
+        private fun rebuildIfChanged() {
+            val c = playerConfig()
+            if (c == config) return
+            config = c
+            player.release()
+            player = makePlayer()
         }
 
         private fun start(channelUri: Uri) {
@@ -164,6 +196,7 @@ class SimplyTvInputService : TvInputService() {
             tuneSeq++
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
             player.stop()
+            rebuildIfChanged()
             val seq = tuneSeq
             io.execute {
                 try {
@@ -300,6 +333,10 @@ class SimplyTvInputService : TvInputService() {
                 }
             }
             notifyTracksChanged(list)
+            // radio: tell the TV app there is sound only (instead of waiting for a picture)
+            if (list.none { it.type == TvTrackInfo.TYPE_VIDEO } && list.any { it.type == TvTrackInfo.TYPE_AUDIO }) {
+                notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY)
+            }
             notifyTrackSelected(TvTrackInfo.TYPE_AUDIO, audioSel)
             notifyTrackSelected(TvTrackInfo.TYPE_VIDEO, videoSel)
             notifyTrackSelected(TvTrackInfo.TYPE_SUBTITLE, textSel)

@@ -129,7 +129,7 @@ Easiest: enter just the address and choose “Pair with QR code” – scan it w
     <string name="set_osd_desc_desc">Two lines about the current programme</string>
     <string name="set_tuner_card">Tuner card on channel change</string>
     <string name="set_tuner_card_desc">Detailed card (top right): signal charts, server CPU, bitrate, errors. BLUE switches it during playback.</string>
-    <string name="set_tunneling_desc">The TV decodes and syncs the picture itself, like its own tuner. Switch off if a channel shows no picture.</string>
+    <string name="set_tunneling_desc">The TV decodes and syncs the picture itself, like its own tuner – in the simply-tv player (the system TV app has its own switch). Prevents stuttering on interlaced (DVB-T) channels. Switch off if a channel shows no picture.</string>
     <string name="set_autostart_desc">Opens the player on the last channel when the TV boots or wakes up</string>
     <string name="set_servers">Manage servers</string>
     <string name="set_servers_desc">Add, switch or remove servers and choose which feed the TV app</string>
@@ -449,4 +449,27 @@ Easiest: enter just the address and choose “Pair with QR code” – scan it w
     <string name="launch_action_desc">What happens after choosing simply-tv in the app grid: the home screen or live TV on the last channel (Back returns to the home screen)</string>
     <string name="launch_home">Home screen</string>
     <string name="launch_live">Live TV</string>
+    <string name="set_sec_tif">System TV app</string>
+    <string name="set_tif_tunneling_desc">How the system TV app (channels handed over by simply-tv) plays the picture. With tunnelling the TV decodes and syncs it itself, like its own tuner – this prevents stuttering after a while on interlaced (DVB-T) channels. Switch off if a channel shows no picture there. Applies from the next channel change.</string>
+    <string name="set_tif_buffer">Start buffer</string>
+    <string name="set_tif_buffer_desc">How much of the stream the system TV app collects before showing the picture. Longer starts a bit slower but rides out a slow or uneven connection – useful for a server outside your home. Applies from the next channel change.</string>
+    <string name="set_tif_logos">Channel logos</string>
+    <string name="set_tif_logos_desc">Hands the logos from the server to the system TV app (PNG, JPEG, WebP and SVG; the TV gets them as pictures). The TV app may show a changed logo only after it is restarted.</string>
+    <string name="set_tif_logos_status">Last sync: %1$d of %2$d logos handed over.</string>
+    <string name="set_tif_logos_error">Last problem – %1$s</string>
+    <string name="set_tif_epg">Programme guide</string>
+    <string name="set_tif_epg_desc">How many days of the guide go to the system TV app. The server may have fewer. Off hands over channels only.</string>
+    <string name="set_tif_radio">Radio channels</string>
+    <string name="set_tif_radio_desc">Shows the server\'s radio stations in the system TV app (as sound-only channels).</string>
+    <string name="set_tif_recordings">Recordings</string>
+    <string name="set_tif_recordings_desc">Shows the server\'s finished recordings in the system TV app, where they can be played.</string>
+    <string name="set_sync_every">Sync every</string>
+    <string name="set_sync_every_desc">How often channels, the guide and recordings are refreshed in the background.</string>
+    <string name="set_sync_now">Sync now</string>
+    <string name="set_sync_now_desc">Refreshes channels, logos, the guide and recordings in the system TV app right away. The value shows the time of the last sync.</string>
+    <string name="set_sync_started">Syncing…</string>
+    <string name="set_sync_last_err">%1$s (with errors)</string>
+    <string name="set_days">%1$d days</string>
+    <string name="set_hours">%1$d h</string>
+    <string name="set_seconds_f">%1$.1f s</string>
 </resources>
