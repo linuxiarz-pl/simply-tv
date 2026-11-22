@@ -67,6 +67,9 @@ import java.util.concurrent.Executors
  * the highlighted channel, OK on a programme = record / watch), INFO / left = OSD, RED / REC =
  * record, GREEN = audio track, YELLOW = subtitles, BLUE = tuner card, LAST = previous channel.
  */
+/** Guide refresh interval while watching. */
+private const val EPG_REFRESH_MS = 30 * 60_000L
+
 class LiveActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val recovery = PlaybackRecovery(main)
@@ -117,6 +120,26 @@ class LiveActivity : LookActivity() {
     private var previous = -1
     private var tuneSeq = 0
     private var loadSeq = 0
+
+    /** When the guide was last fetched (it is refreshed every [EPG_REFRESH_MS] while watching). */
+    private var epgAt = 0L
+
+    /** Fetches the guide and recordings again, so "now" in the list, OSD and grid stays current. */
+    private val epgTick = object : Runnable {
+        override fun run() {
+            refreshEpg()
+            main.postDelayed(this, EPG_REFRESH_MS)
+        }
+    }
+
+    /** While the channel list is open: rebinds its rows, so the programme on air moves on. */
+    private val listTick = object : Runnable {
+        override fun run() {
+            if (!active || listPanel.visibility != View.VISIBLE) return
+            adapter.notifyDataSetChanged()
+            main.postDelayed(this, 30_000)
+        }
+    }
     private var decoder = ""
     private var lastRendered = -1
     private var lastDropped = -1
@@ -257,6 +280,9 @@ class LiveActivity : LookActivity() {
                     if (!active || seq != loadSeq) return@post
                     channels = snap.channels
                     events = snap.events.groupBy { it.channelId }.mapValues { (_, l) -> l.sortedBy { it.start } }
+                    epgAt = System.currentTimeMillis()
+                    main.removeCallbacks(epgTick)
+                    main.postDelayed(epgTick, EPG_REFRESH_MS)
                     dvr.clear()
                     dvr.addAll(snap.dvr)
                     adapter.notifyDataSetChanged()
@@ -273,6 +299,30 @@ class LiveActivity : LookActivity() {
                 main.post {
                     if (active && seq == loadSeq) reconnect(e.message ?: e.toString(), reloadChannels = true)
                 }
+            }
+        }
+    }
+
+    private fun refreshEpg() {
+        if (!active || channels.isEmpty()) return
+        val seq = loadSeq
+        val srvId = serverId
+        epgAt = System.currentTimeMillis()
+        io.execute {
+            try {
+                val snap = EpgSync.fetch(this, epgDays = 2)
+                main.post {
+                    if (!active || seq != loadSeq || srvId != serverId) return@post
+                    events = snap.events.groupBy { it.channelId }.mapValues { (_, l) -> l.sortedBy { it.start } }
+                    dvr.clear()
+                    dvr.addAll(snap.dvr)
+                    adapter.notifyDataSetChanged()
+                    if (grid.visibility == View.VISIBLE) grid.updateEvents(events)
+                    updateRec()
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("LiveActivity", "guide refresh failed: ${e.message}")
+                epgAt = 0 // try again when the list is opened
             }
         }
     }
@@ -847,6 +897,12 @@ class LiveActivity : LookActivity() {
 
     private fun openList() {
         listPanel.visibility = View.VISIBLE
+        // the rows show the programme on air: rebind them now and every 30 s while open,
+        // and fetch the guide again if it is older than a quarter of an hour
+        adapter.notifyDataSetChanged()
+        main.removeCallbacks(listTick)
+        main.postDelayed(listTick, 30_000)
+        if (System.currentTimeMillis() - epgAt > 15 * 60_000L) refreshEpg()
         hideOsd()
         list.setSelection(index.coerceAtLeast(0))
         list.setItemChecked(index, true)
@@ -1166,6 +1222,8 @@ class LiveActivity : LookActivity() {
         loadSeq++
         recovery.cancel()
         main.removeCallbacks(rateTick)
+        main.removeCallbacks(epgTick)
+        main.removeCallbacks(listTick)
         player.stop()
         super.onStop()
     }
@@ -1173,7 +1231,13 @@ class LiveActivity : LookActivity() {
     override fun onRestart() {
         super.onRestart()
         active = true
-        if (index >= 0) tune(index, banner = false) else loadServer()
+        if (index >= 0) {
+            tune(index, banner = false)
+            // back after a while: the guide may be stale
+            refreshEpg()
+            main.removeCallbacks(epgTick)
+            main.postDelayed(epgTick, EPG_REFRESH_MS)
+        } else loadServer()
     }
 
     override fun onDestroy() {

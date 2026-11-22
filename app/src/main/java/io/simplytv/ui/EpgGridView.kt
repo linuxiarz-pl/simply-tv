@@ -107,6 +107,12 @@ class EpgGridView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) 
         invalidate()
     }
 
+    /** Fresh guide data (periodic refresh): keeps the focused channel and time. */
+    fun updateEvents(events: Map<Long, List<HEvent>>) {
+        this.events = events
+        invalidate()
+    }
+
     /** Recordings changed: just redraw. */
     fun refresh() = invalidate()
 
