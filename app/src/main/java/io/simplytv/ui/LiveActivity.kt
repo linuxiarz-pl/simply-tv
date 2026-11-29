@@ -109,6 +109,7 @@ class LiveActivity : LookActivity() {
             }
             rateBytes = b
             rateAt = now
+            ensureEpgFresh()
             main.postDelayed(this, 2000)
         }
     }
@@ -123,6 +124,29 @@ class LiveActivity : LookActivity() {
 
     /** When the guide was last fetched (it is refreshed every [EPG_REFRESH_MS] while watching). */
     private var epgAt = 0L
+    /** A guide fetch is running (no second one is started meanwhile). */
+    private var epgLoading = false
+    /** Wall-clock time before which a failed guide fetch is not retried. */
+    private var epgRetryAt = 0L
+
+    /**
+     * Fetches the guide again when it is old, when the programme on air of the watched channel
+     * has ended or when nothing is on air according to it. Uses the wall clock: Handler delays
+     * stand still while the device sleeps, so [epgTick] alone can leave the guide hours old.
+     */
+    private fun ensureEpgFresh() {
+        if (!active || channels.isEmpty() || epgLoading) return
+        val nowMs = System.currentTimeMillis()
+        if (nowMs < epgRetryAt) return
+        val stale = nowMs - epgAt > EPG_REFRESH_MS || nowMs < epgAt // clock moved back
+        val l = channels.getOrNull(index)?.let { events[it.id] }.orEmpty()
+        val i = current(l, nowMs / 1000)
+        // the channel has a guide but nothing on air, or an implausibly long programme
+        // (an open-ended entry): ask again, but not more than every 5 minutes
+        val doubtful = l.isNotEmpty() && (i < 0 || l[i].stop - l[i].start > 8 * 3600) &&
+            nowMs - epgAt > 5 * 60_000L
+        if (stale || doubtful) refreshEpg()
+    }
 
     /** Fetches the guide and recordings again, so "now" in the list, OSD and grid stays current. */
     private val epgTick = object : Runnable {
@@ -264,6 +288,8 @@ class LiveActivity : LookActivity() {
         osdRate = null
         channels = emptyList()
         events = emptyMap()
+        epgLoading = false
+        epgRetryAt = 0
         dvr.clear()
         index = -1
         previous = -1
@@ -304,25 +330,32 @@ class LiveActivity : LookActivity() {
     }
 
     private fun refreshEpg() {
-        if (!active || channels.isEmpty()) return
+        if (!active || channels.isEmpty() || epgLoading) return
         val seq = loadSeq
         val srvId = serverId
-        epgAt = System.currentTimeMillis()
+        epgLoading = true
         io.execute {
             try {
                 val snap = EpgSync.fetch(this, epgDays = 2)
                 main.post {
+                    epgLoading = false
                     if (!active || seq != loadSeq || srvId != serverId) return@post
+                    epgAt = System.currentTimeMillis()
+                    epgRetryAt = 0
                     events = snap.events.groupBy { it.channelId }.mapValues { (_, l) -> l.sortedBy { it.start } }
                     dvr.clear()
                     dvr.addAll(snap.dvr)
                     adapter.notifyDataSetChanged()
                     if (grid.visibility == View.VISIBLE) grid.updateEvents(events)
                     updateRec()
+                    if (osd.visibility == View.VISIBLE) channels.getOrNull(index)?.let { fillProgrammes(it) }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("LiveActivity", "guide refresh failed: ${e.message}")
-                epgAt = 0 // try again when the list is opened
+                main.post {
+                    epgLoading = false
+                    epgRetryAt = System.currentTimeMillis() + 60_000L // try again in a minute
+                }
             }
         }
     }
@@ -427,11 +460,18 @@ class LiveActivity : LookActivity() {
         if (i >= 0) tune(i)
     }
 
+    /**
+     * The programme on air at `t` in a list sorted by start. When events overlap (an outdated
+     * or open-ended entry next to the real schedule) the one that started last wins.
+     */
+    private fun current(l: List<HEvent>, t: Long): Int =
+        l.indexOfLast { it.start <= t && it.stop > t && it.stop > it.start }
+
     private fun nowNext(ch: HChannel): Pair<HEvent?, HEvent?> {
         val t = System.currentTimeMillis() / 1000
         val l = events[ch.id].orEmpty()
-        val i = l.indexOfFirst { it.start <= t && it.stop > t }
-        return if (i >= 0) l[i] to l.getOrNull(i + 1) else null to l.firstOrNull { it.start > t }
+        val i = current(l, t)
+        return if (i >= 0) l[i] to l.drop(i + 1).firstOrNull { it.start >= l[i].stop - 60 } else null to l.firstOrNull { it.start > t }
     }
 
     private fun activeRecording(channelId: Long): HDvr? {
@@ -460,9 +500,9 @@ class LiveActivity : LookActivity() {
     /** Programme before, during and after `t` on a channel. */
     private fun around(ch: HChannel, t: Long): Triple<HEvent?, HEvent?, List<HEvent>> {
         val l = events[ch.id].orEmpty()
-        val i = l.indexOfFirst { it.start <= t && it.stop > t }
+        val i = current(l, t)
         return if (i >= 0) {
-            Triple(l.getOrNull(i - 1)?.takeIf { it.stop <= t }, l[i], l.drop(i + 1).take(2))
+            Triple(l.take(i).lastOrNull { it.stop <= t }, l[i], l.drop(i + 1).filter { it.start >= l[i].stop - 60 }.take(2))
         } else {
             Triple(l.lastOrNull { it.stop <= t }, null, l.filter { it.start > t }.take(2))
         }
@@ -478,6 +518,7 @@ class LiveActivity : LookActivity() {
         val ch = channels.getOrNull(index) ?: return
         applyOsdLayout()
         osdUntil = System.currentTimeMillis() + seconds * 1000L
+        ensureEpgFresh()
         fillProgrammes(ch)
         updateOsd()
         osd.animate().cancel()
@@ -510,9 +551,13 @@ class LiveActivity : LookActivity() {
         return "${c.number}  ${c.name}" + (now?.let { "  ·  ${it.title}" } ?: "")
     }
 
+    /** Programme shown in the OSD's title (rebound when another one starts). */
+    private var osdEventId: Long? = null
+
     private fun fillProgrammes(ch: HChannel) {
         val t = System.currentTimeMillis() / 1000
         val (prev, now, later) = around(ch, t)
+        osdEventId = now?.id
         osdView.bind(OsdData(
             number = ch.number.toString(),
             name = ch.name,
@@ -536,6 +581,7 @@ class LiveActivity : LookActivity() {
         val t = nowMs / 1000
         osdView.setClock(fmtTime.format(Date(nowMs)), android.text.format.DateFormat.format("EEE d MMM", Date(nowMs)).toString())
         val (_, now, _) = around(ch, t)
+        if (now?.id != osdEventId) fillProgrammes(ch)
         if (now != null) {
             val total = (now.stop - now.start).coerceAtLeast(1)
             val left = ((now.stop - t + 59) / 60).coerceAtLeast(0)
@@ -902,7 +948,7 @@ class LiveActivity : LookActivity() {
         adapter.notifyDataSetChanged()
         main.removeCallbacks(listTick)
         main.postDelayed(listTick, 30_000)
-        if (System.currentTimeMillis() - epgAt > 15 * 60_000L) refreshEpg()
+        if (System.currentTimeMillis() - epgAt > 15 * 60_000L) refreshEpg() else ensureEpgFresh()
         hideOsd()
         list.setSelection(index.coerceAtLeast(0))
         list.setItemChecked(index, true)
