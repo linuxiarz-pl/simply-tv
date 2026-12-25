@@ -10,6 +10,7 @@ import android.media.tv.TvTrackInfo
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Surface
@@ -30,8 +31,11 @@ import io.simplytv.Server
 import io.simplytv.ServerConfig
 import io.simplytv.Prefs
 import io.simplytv.htsp.HtsMsg
+import io.simplytv.player.PlaybackErrors
+import io.simplytv.player.PlaybackLog
 import io.simplytv.player.PlaybackRecovery
 import io.simplytv.player.Players
+import io.simplytv.player.RetryBackoff
 import java.util.concurrent.Executors
 
 /**
@@ -65,6 +69,9 @@ class SimplyTvInputService : TvInputService() {
     private class PlayerSession(private val ctx: Context) : Session(ctx), Player.Listener {
         private val main = Handler(Looper.getMainLooper())
         private val recovery = PlaybackRecovery(main)
+        private val backoff = RetryBackoff()
+        /** Tunnelling was switched off for this channel after the TV's video path failed. */
+        private var tunnelFallback = false
         private val io = Executors.newSingleThreadExecutor()
         private var surface: Surface? = null
         private var volume = 1f
@@ -130,6 +137,7 @@ class SimplyTvInputService : TvInputService() {
 
         override fun onTune(channelUri: Uri): Boolean {
             recovery.cancel()
+            backoff.reset()
             current = channelUri
             recorded = false
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
@@ -142,6 +150,10 @@ class SimplyTvInputService : TvInputService() {
 
         private fun rebuildIfChanged() {
             val c = playerConfig()
+            if (tunnelFallback) {
+                tunnelFallback = false
+                Players.setTunneling(player, Prefs.tifTunneling(ctx))
+            }
             if (c == config) return
             config = c
             player.release()
@@ -153,6 +165,7 @@ class SimplyTvInputService : TvInputService() {
             io.execute {
                 try {
                     val (srv, serviceId) = channelOf(ctx, channelUri)
+                    PlaybackLog.channel = "TV · ${srv.label} #$serviceId"
                     val url = Server.session(ctx, srv) { Server.ticketUrl(ctx, it, channelId = serviceId, c = srv) }
                     main.post {
                         if (released || recorded || current != channelUri || seq != tuneSeq) return@post
@@ -172,7 +185,7 @@ class SimplyTvInputService : TvInputService() {
             if (released || recorded || current != channelUri) return
             val seq = tuneSeq
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING)
-            recovery.retry {
+            recovery.retry(backoff.next(SystemClock.elapsedRealtime())) {
                 if (!released && !recorded && current == channelUri && seq == tuneSeq) start(channelUri)
             }
         }
@@ -193,6 +206,7 @@ class SimplyTvInputService : TvInputService() {
             recovery.cancel()
             current = null
             recorded = true
+            startedAt = 0
             tuneSeq++
             notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
             player.stop()
@@ -258,7 +272,10 @@ class SimplyTvInputService : TvInputService() {
             if (state == Player.STATE_READY && recorded && startedAt == 0L) startedAt = System.currentTimeMillis()
             if (recorded) return
             when (state) {
-                Player.STATE_READY -> recovery.cancel()
+                Player.STATE_READY -> {
+                    recovery.cancel()
+                    backoff.playing(SystemClock.elapsedRealtime())
+                }
                 Player.STATE_BUFFERING -> {
                     val uri = current ?: return
                     val seq = tuneSeq
@@ -285,7 +302,14 @@ class SimplyTvInputService : TvInputService() {
 
         override fun onPlayerError(error: PlaybackException) {
             if (released) return
-            Log.w(TAG, "player error: ${error.errorCodeName} ${error.message}")
+            PlaybackLog.error(ctx, error)
+            if (!tunnelFallback && Prefs.tifTunneling(ctx) && !recorded &&
+                backoff.failedBefore(SystemClock.elapsedRealtime()) && PlaybackErrors.onDevice(error)
+            ) {
+                tunnelFallback = true
+                Players.setTunneling(player, false)
+                PlaybackLog.note(ctx, ctx.getString(R.string.diag_no_tunnel))
+            }
             val uri = current
             if (!recorded && uri != null) reconnect(uri)
             else notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)

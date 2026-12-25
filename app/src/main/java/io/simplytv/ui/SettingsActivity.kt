@@ -20,6 +20,7 @@ import io.simplytv.AutoStart
 import io.simplytv.Prefs
 import io.simplytv.R
 import io.simplytv.ServerConfig
+import io.simplytv.player.PlaybackLog
 import io.simplytv.tif.SyncWorker
 
 /**
@@ -191,6 +192,9 @@ class SettingsActivity : LookActivity() {
         }
         row(R.drawable.ic_info, getString(R.string.set_version), "simply-tv $version", value = { version to null }, click = null)
 
+        row(R.drawable.ic_antenna, getString(R.string.diag_title), getString(R.string.diag_desc),
+            value = { PlaybackLog.list(this).size.let { if (it == 0) "–" else it.toString() } to null }) { showDiagnostics() }
+
         val focus = savedInstanceState?.getInt("focus", -1) ?: intent.getIntExtra("focus", -1)
         (rows.getChildAt(focus)?.takeIf { it.isFocusable } ?: first)?.requestFocus()
     }
@@ -308,6 +312,27 @@ class SettingsActivity : LookActivity() {
         }
         rows.addView(v)
         if (first == null) first = v
+    }
+
+    /** The last playback problems, one focusable entry each (so the remote can scroll them). */
+    private fun showDiagnostics() {
+        val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM)
+        val items = PlaybackLog.list(this).map { e ->
+            fmt.format(java.util.Date(e.at)) + "  ·  " + e.where + (if (e.count > 1) "  ·  ×${e.count}" else "") + "\n" + e.key
+        }
+        val b = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.diag_title)
+            .setNegativeButton(R.string.close, null)
+        if (items.isEmpty()) {
+            b.setMessage(R.string.diag_empty)
+        } else {
+            b.setItems(items.toTypedArray(), null)
+            b.setNeutralButton(R.string.diag_clear) { _, _ ->
+                PlaybackLog.clear(this)
+                refreshers.forEach { it() }
+            }
+        }
+        b.show()
     }
 
     private fun openPersonalization(page: String) {

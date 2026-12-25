@@ -16,6 +16,7 @@ import androidx.media3.ui.PlayerView
 import io.simplytv.Prefs
 import io.simplytv.Server
 import io.simplytv.ServerConfig
+import io.simplytv.player.PlaybackLog
 import io.simplytv.player.Players
 import java.util.concurrent.Executors
 
@@ -38,6 +39,8 @@ internal class LivePreview(
     private val ui = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
     private var token = 0
+    /** Automatic restarts of a preview that broke off while playing. */
+    private var restarts = 0
     var channel: LineupChannel? = null
         private set
     var server: ServerConfig? = null
@@ -47,6 +50,11 @@ internal class LivePreview(
 
     /** Shows [ch] of [srv]; [delayMs] lets a burst of channel changes settle first. */
     fun play(srv: ServerConfig, ch: LineupChannel, delayMs: Long = 0) {
+        restarts = 0
+        open(srv, ch, delayMs)
+    }
+
+    private fun open(srv: ServerConfig, ch: LineupChannel, delayMs: Long) {
         val t = ++token
         server = srv
         channel = ch
@@ -86,6 +94,7 @@ internal class LivePreview(
             fail()
             return
         }
+        PlaybackLog.channel = channel?.label ?: ""
         val p = player ?: try {
             Players.create(activity, live = true, tunneling = false).also { p ->
                 if (!sound) {
@@ -100,11 +109,13 @@ internal class LivePreview(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        if (player === p) fail()
+                        if (player !== p) return
+                        PlaybackLog.error(activity, error, channel?.label ?: "")
+                        interrupted()
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (player === p && playbackState == Player.STATE_ENDED) fail()
+                        if (player === p && playbackState == Player.STATE_ENDED) interrupted()
                     }
                 })
                 player = p
@@ -124,6 +135,16 @@ internal class LivePreview(
         }
         // a device that never produces a first frame must not spin forever
         ui.postDelayed({ if (t == token && state == State.LOADING) fail() }, 25_000)
+    }
+
+    /** A preview that was playing gets a few more chances; one that never started does not. */
+    private fun interrupted() {
+        val srv = server
+        val ch = channel
+        if (state == State.PLAYING && srv != null && ch != null && restarts < 3) {
+            restarts++
+            open(srv, ch, 1000L * restarts)
+        } else fail()
     }
 
     private fun fail() {

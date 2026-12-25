@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.View
 import android.widget.ListView
@@ -57,6 +58,7 @@ class RecordingsActivity : LookActivity() {
                 val dvr = EpgSync.fetch(this, withEpg = false).dvr
                     .sortedWith(compareBy<HDvr> { if (it.state == "completed") 1 else 0 }.thenByDescending { it.start })
                 val fmt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                Resume.prune(this, dvr.map { it.id }.toSet())
                 main.post {
                     findViewById<TextView>(R.id.hint).text = ""
                     adapter.rows = if (dvr.isEmpty()) listOf(Row(getString(R.string.no_recordings))) else dvr.map { r ->
@@ -80,6 +82,19 @@ class RecordingsActivity : LookActivity() {
         }
     }
 
+    /** Play, or "Resume from 41:20" with "From the beginning" in place of Close (Back closes). */
+    private fun playButtons(b: AlertDialog.Builder, r: HDvr) {
+        fun open(fromStart: Boolean) = startActivity(Intent(this, PlayerActivity::class.java)
+            .putExtra(PlayerActivity.DVR_ID, r.id).putExtra(PlayerActivity.FROM_START, fromStart))
+        val at = Resume.get(this, r.id)
+        if (at > 0) {
+            b.setPositiveButton(getString(R.string.resume_from, DateUtils.formatElapsedTime(at / 1000))) { _, _ -> open(false) }
+            b.setNegativeButton(R.string.from_start) { _, _ -> open(true) }
+        } else {
+            b.setPositiveButton(R.string.play) { _, _ -> open(true) }
+        }
+    }
+
     private fun ask(r: HDvr) {
         val b = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(r.title)
@@ -87,15 +102,11 @@ class RecordingsActivity : LookActivity() {
             .setNegativeButton(R.string.close, null)
         when (r.state) {
             "completed" -> {
-                b.setPositiveButton(R.string.play) { _, _ ->
-                    startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.DVR_ID, r.id))
-                }
+                playButtons(b, r)
                 b.setNeutralButton(R.string.delete) { _, _ -> confirmDelete(r) }
             }
             "recording" -> {
-                b.setPositiveButton(R.string.play) { _, _ ->
-                    startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.DVR_ID, r.id))
-                }
+                playButtons(b, r)
                 b.setNeutralButton(R.string.stop) { _, _ -> action("stopDvrEntry", r) }
             }
             "scheduled" -> b.setPositiveButton(R.string.cancel_recording) { _, _ -> action("cancelDvrEntry", r) }

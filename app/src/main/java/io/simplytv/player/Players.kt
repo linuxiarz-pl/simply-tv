@@ -15,9 +15,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
-import androidx.media3.extractor.ts.TsExtractor
 
 /** Counts bytes received by the player (the real stream bitrate shown in the tuner card). */
 @OptIn(UnstableApi::class)
@@ -50,18 +48,25 @@ class ByteMeter : TransferListener {
 
 /** ExoPlayer set up for DVB MPEG-TS streams (live channels and recordings). */
 object Players {
-    @OptIn(UnstableApi::class)
     /** Tunnelled playback (the TV's own A/V sync path) – on by default for the own player. */
     fun tunneling(ctx: Context) = ctx.getSharedPreferences("live", Context.MODE_PRIVATE).getBoolean("tunneling", true)
 
+    /** Switches tunnelling of a running player (a fallback when the TV's video path fails). */
+    @OptIn(UnstableApi::class)
+    fun setTunneling(player: ExoPlayer, on: Boolean) {
+        val s = player.trackSelector as? DefaultTrackSelector ?: return
+        s.setParameters(s.buildUponParameters().setTunnelingEnabled(on))
+    }
+
+    @OptIn(UnstableApi::class)
     fun create(ctx: Context, live: Boolean, meter: ByteMeter? = null, tunneling: Boolean = false, startBufferMs: Int = 1500): ExoPlayer {
-        val extractors = DefaultExtractorsFactory()
-            .setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
-            .setTsExtractorFlags(
-                DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-                    DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-            )
-            .setTsExtractorTimestampSearchBytes(1_500 * 188)
+        val log = ctx.applicationContext
+        val extractors = ResilientExtractorsFactory(
+            tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+            timestampSearchBytes = 1_500 * 188,
+            onDamaged = { PlaybackLog.damaged(log, it) },
+        )
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("simply-tv (Android TV)")
             .setConnectTimeoutMs(8000)

@@ -85,6 +85,8 @@ class HtspClient(
         pending[id] = q
         msg["seq"] = id.toLong()
         try {
+            // closed between the check above and the registration: nobody would wake us up
+            if (closed) throw HtspException("connection closed")
             val bytes = msg.encode()
             synchronized(this) {
                 out.write(bytes)

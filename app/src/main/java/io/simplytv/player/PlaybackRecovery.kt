@@ -7,8 +7,8 @@ internal class PlaybackRecovery(private val handler: Handler) {
     private var retryTask: Runnable? = null
     private var bufferingTask: Runnable? = null
 
-    /** Retry indefinitely (one attempt every 5 seconds until playback succeeds). */
-    fun retry(action: () -> Unit) {
+    /** Retry indefinitely; the caller picks the delay (see [RetryBackoff]). */
+    fun retry(delayMs: Long, action: () -> Unit) {
         cancelBuffering()
         if (retryTask != null) return
         val task = Runnable {
@@ -16,7 +16,7 @@ internal class PlaybackRecovery(private val handler: Handler) {
             action()
         }
         retryTask = task
-        handler.postDelayed(task, RETRY_DELAY_MS)
+        handler.postDelayed(task, delayMs)
     }
 
     /** A stalled stream may remain BUFFERING without ever reporting a player error. */
@@ -46,7 +46,6 @@ internal class PlaybackRecovery(private val handler: Handler) {
     }
 
     companion object {
-        const val RETRY_DELAY_MS = 5_000L
         const val BUFFERING_TIMEOUT_MS = 20_000L
     }
 }

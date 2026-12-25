@@ -48,8 +48,11 @@ import io.simplytv.R
 import io.simplytv.Server
 import io.simplytv.ServerConfig
 import io.simplytv.player.ByteMeter
+import io.simplytv.player.PlaybackErrors
+import io.simplytv.player.PlaybackLog
 import io.simplytv.player.PlaybackRecovery
 import io.simplytv.player.Players
+import io.simplytv.player.RetryBackoff
 import io.simplytv.tif.EpgSync
 import io.simplytv.tif.HChannel
 import io.simplytv.tif.HDvr
@@ -73,6 +76,12 @@ private const val EPG_REFRESH_MS = 30 * 60_000L
 class LiveActivity : LookActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val recovery = PlaybackRecovery(main)
+    private val backoff = RetryBackoff()
+    /** Shows why the picture is gone, unless the first quick reconnect brings it back. */
+    private var outageReason = ""
+    private val outageNote = Runnable { if (active) showMessage(getString(R.string.reconnecting, outageReason)) }
+    /** Tunnelling in use: the setting, or off on a channel where the TV's video path failed. */
+    private var tunneling = true
     private var active = true
     private val io = Executors.newFixedThreadPool(2)
     private lateinit var player: ExoPlayer
@@ -210,7 +219,8 @@ class LiveActivity : LookActivity() {
         tunerCard = TunerCard(this, card)
         applyOsdLayout()
         applyCardLayout()
-        player = Players.create(this, live = true, meter = meter, tunneling = Players.tunneling(this))
+        tunneling = Players.tunneling(this)
+        player = Players.create(this, live = true, meter = meter, tunneling = tunneling)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 decoder = decoderName
@@ -220,28 +230,43 @@ class LiveActivity : LookActivity() {
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 recovery.cancel()
-                message.visibility = View.GONE
+                onPlaying()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_READY -> recovery.cancel()
+                    Player.STATE_READY -> {
+                        recovery.cancel()
+                        // radio: there will be no first frame to wait for
+                        if (player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) onPlaying()
+                    }
                     Player.STATE_BUFFERING -> {
                         val seq = tuneSeq
                         recovery.watchBuffering {
                             if (active && seq == tuneSeq && player.playbackState == Player.STATE_BUFFERING) {
                                 player.stop()
+                                PlaybackLog.note(this@LiveActivity, getString(R.string.stream_stalled))
                                 reconnect(getString(R.string.stream_stalled))
                             }
                         }
                     }
-                    Player.STATE_ENDED -> reconnect(getString(R.string.stream_ended))
+                    Player.STATE_ENDED -> {
+                        PlaybackLog.note(this@LiveActivity, getString(R.string.stream_ended))
+                        reconnect(getString(R.string.stream_ended))
+                    }
                     else -> recovery.cancelBuffering()
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                reconnect(error.errorCodeName)
+                PlaybackLog.error(this@LiveActivity, error)
+                // the TV's own video path failed again on this channel: try without tunnelling
+                if (tunneling && backoff.failedBefore(android.os.SystemClock.elapsedRealtime()) && PlaybackErrors.onDevice(error)) {
+                    tunneling = false
+                    Players.setTunneling(player, false)
+                    PlaybackLog.note(this@LiveActivity, getString(R.string.diag_no_tunnel))
+                }
+                reconnect(PlaybackErrors.describe(this@LiveActivity, error))
             }
         })
         list.adapter = adapter
@@ -381,7 +406,15 @@ class LiveActivity : LookActivity() {
             .show()
     }
 
+    /** Picture (or the sound of a radio channel) is there. */
+    private fun onPlaying() {
+        backoff.playing(android.os.SystemClock.elapsedRealtime())
+        main.removeCallbacks(outageNote)
+        message.visibility = View.GONE
+    }
+
     private fun showMessage(text: String) {
+        main.removeCallbacks(outageNote)
         message.text = text
         message.visibility = View.VISIBLE
     }
@@ -394,8 +427,12 @@ class LiveActivity : LookActivity() {
         if (!reloadChannels && channels.getOrNull(index) == null) return
         val id = serverId
         val seq = if (reloadChannels) loadSeq else tuneSeq
-        showMessage(getString(R.string.reconnecting, reason))
-        recovery.retry {
+        val wait = backoff.next(android.os.SystemClock.elapsedRealtime())
+        outageReason = reason
+        main.removeCallbacks(outageNote)
+        // a short drop-out usually ends with the first reconnect: no message for that one
+        if (backoff.attempt > 1) outageNote.run() else main.postDelayed(outageNote, 2500)
+        recovery.retry(wait) {
             if (!active || isFinishing || isDestroyed || id != serverId) return@retry
             if (reloadChannels) {
                 if (seq == loadSeq) loadServer()
@@ -417,6 +454,17 @@ class LiveActivity : LookActivity() {
         if (changed) resetCardHistory(resetRate = true)
         val seq = ++tuneSeq
         val ch = channels[index]
+        if (changed || banner) {
+            // chosen by the viewer, not a reconnect: a fresh start
+            backoff.reset()
+            main.removeCallbacks(outageNote)
+            if (message.visibility == View.VISIBLE) showMessage(getString(R.string.loading))
+            if (tunneling != Players.tunneling(this)) {
+                tunneling = Players.tunneling(this)
+                Players.setTunneling(player, tunneling)
+            }
+        }
+        PlaybackLog.channel = "${ch.number} ${ch.name}"
         // Do not write preferences to disk every 5 seconds during a prolonged outage.
         if (changed || banner) {
             prefs().edit()
@@ -892,7 +940,7 @@ class LiveActivity : LookActivity() {
             lastDropped = d
         }
         parts.add("buf %.1fs".format(Locale.ROOT, player.totalBufferedDuration / 1000.0))
-        if (Players.tunneling(this)) parts.add("tunnel")
+        if (tunneling) parts.add("tunnel")
         if (decoder.isNotEmpty()) parts.add(decoder.removePrefix("OMX.").removePrefix("c2."))
         tunerCard.state.video = parts.joinToString(" · ")
         tunerCard.state.videoBad = parts.any { it.startsWith("drop") }
@@ -1143,8 +1191,35 @@ class LiveActivity : LookActivity() {
             Cfg.AUDIO -> cycleAudio()
             Cfg.SUBTITLES -> toggleSubtitles()
             Cfg.RECORD -> recordCurrent()
+            Cfg.SLEEP -> cycleSleep()
             // NONE is intentionally inert. ORIGINAL is only valid for the colour buttons.
         }
+    }
+
+    // ------------------------------------------------------------ sleep timer
+
+    private var sleepMinutes = 0
+    private val sleepSoon = Runnable { toast(getString(R.string.sleep_soon)) }
+    private val sleepNow = Runnable {
+        // closes the whole app (a live home screen would go on playing); without a video the
+        // TV follows its own screen saver and standby settings
+        finishAffinity()
+    }
+
+    /** Off → 30 → 60 → 90 → 120 minutes → off. */
+    private fun cycleSleep() {
+        val o = Cfg.SLEEP_MINUTES
+        setSleep(o[(o.indexOf(sleepMinutes) + 1) % o.size])
+        toast(if (sleepMinutes == 0) getString(R.string.sleep_off) else getString(R.string.sleep_in, sleepMinutes))
+    }
+
+    private fun setSleep(minutes: Int) {
+        sleepMinutes = minutes
+        main.removeCallbacks(sleepSoon)
+        main.removeCallbacks(sleepNow)
+        if (minutes == 0) return
+        main.postDelayed(sleepSoon, (minutes - 1) * 60_000L)
+        main.postDelayed(sleepNow, minutes * 60_000L)
     }
 
     // ------------------------------------------------------------ keys
@@ -1263,6 +1338,9 @@ class LiveActivity : LookActivity() {
 
     override fun onStop() {
         cancelLongPress()
+        setSleep(0)
+        main.removeCallbacks(outageNote)
+        backoff.reset()
         active = false
         tuneSeq++
         loadSeq++

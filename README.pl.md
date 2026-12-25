@@ -69,6 +69,17 @@ Najpierw odtwarzacz: *Oglądaj telewizję* ma fokus, więc OK otwiera go na osta
 
 Przy każdej zmianie kanału, a przyciskiem INFO lub strzałką w lewo w dowolnej chwili, odtwarzacz pokazuje na dole: numer, logo i nazwę kanału; małe znaczniki z obrazem (Full HD 1920×1080 50 fps), dźwiękiem (E-AC-3 5.1), sygnałem i SNR z serwera (zielony / pomarańczowy / czerwony) oraz przepływnością faktycznie odbieraną przez telewizor, a także REC, gdy kanał jest nagrywany; zegar i datę; co leci **teraz** z godzinami, paskiem postępu, pozostałymi minutami i krótkim opisem; oraz co było **wcześniej**, co będzie **następnie** i **później**. Ponowne INFO / strzałka w lewo albo WSTECZ chowa OSD.
 
+## Nowości w 0.17.0 – stabilne odtwarzanie
+
+* **Uszkodzone pakiety nie przerywają odtwarzania.** Parser MPEG-TS z Media3 kończył cały strumień (`ERROR_CODE_IO_UNSPECIFIED`), gdy trafił na uszkodzony fragment napisów DVB, AC-3, H.264 lub HEVC. Teraz pomijany jest tylko ten fragment. Dotyczy odtwarzacza, aplikacji TV, podglądów i nagrań.
+* **Szybszy powrót obrazu:** pierwsze ponowne połączenie po 0,3 s, następne po 1, 2 i 5 s. Komunikat pojawia się dopiero, gdy przerwa trwa dłużej, i mówi po ludzku, co się stało.
+* **Tunelowanie:** gdy tor wideo telewizora zawiedzie na kanale dwa razy z rzędu, tunelowanie jest wyłączane do zmiany kanału.
+* **Diagnostyka odtwarzania** (*Ustawienia*, na dole): ostatnie problemy z czasem, kanałem i techniczną przyczyną.
+* **Nagrania:** *Wznów od…* albo *Od początku*; po błędzie odtwarzanie wraca w to samo miejsce.
+* **Wyłącznik czasowy** 30–120 min: przypisz go w *Ustawienia → Skróty pilota*.
+
+Testy: `gradle :app:testDebugUnitTest`; własne nagranie sprawdzisz przez `TS_FILE=/ścieżka/plik.ts`.
+
 ## Poprawka w 0.12.1 – przypisywanie przycisków
 
 Okno wyboru akcji pilota ma teraz ograniczoną wysokość, przewijaną listę dostępną strzałkami pilota i zawsze widoczny przycisk zamknięcia. Po otwarciu zaznacza aktualną akcję.

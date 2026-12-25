@@ -41,7 +41,7 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="delete_confirm">Usunąć nagranie „%1$s”?</string>
     <string name="no_recordings">Brak nagrań.</string>
     <string name="no_programmes">Brak programu dla tego kanału.</string>
-    <string name="reconnecting">Brak połączenia: %1$s. Ponawiam za 5 s…</string>
+    <string name="reconnecting">Brak obrazu: %1$s. Łączę ponownie…</string>
     <string name="stream_stalled">strumień przestał odpowiadać</string>
     <string name="stream_ended">strumień został zakończony</string>
     <string name="loading">Wczytywanie…</string>
@@ -471,4 +471,27 @@ Najprościej: wpisz sam adres i wybierz „Paruj kodem QR” – zeskanuj kod te
     <string name="set_days">%1$d dni</string>
     <string name="set_hours">%1$d h</string>
     <string name="set_seconds_f">%1$.1f s</string>
+
+    <!-- 0.17: playback recovery, diagnostics, sleep timer, resuming recordings -->
+    <string name="err_network">brak połączenia z serwerem</string>
+    <string name="err_damaged">uszkodzony strumień, sprawdź sygnał</string>
+    <string name="err_decoder">telewizor nie zdekodował obrazu</string>
+    <string name="err_audio">telewizor nie odtworzył dźwięku</string>
+    <string name="err_player">błąd odtwarzacza</string>
+    <string name="err_access">serwer odmówił dostępu</string>
+    <string name="err_not_found">na serwerze nie ma tego kanału</string>
+    <string name="err_busy">serwer nie może teraz nadać kanału, być może brak wolnego tunera</string>
+    <string name="err_http">serwer odpowiedział HTTP %1$d</string>
+    <string name="diag_title">Diagnostyka odtwarzania</string>
+    <string name="diag_desc">Ostatnie problemy z odtwarzaniem i ich techniczna przyczyna: kiedy, na jakim kanale i dlaczego. Są tu też pominięte uszkodzone fragmenty strumienia – duża ich liczba oznacza słaby sygnał albo gubione pakiety.</string>
+    <string name="diag_empty">Nie zapisano żadnych problemów z odtwarzaniem.</string>
+    <string name="diag_clear">Wyczyść</string>
+    <string name="diag_skipped">Pominięto uszkodzony fragment</string>
+    <string name="diag_no_tunnel">Tunelowanie wideo wyłączone dla tego kanału</string>
+    <string name="personal_action_sleep">Wyłącznik czasowy (30–120 min)</string>
+    <string name="sleep_in">Wyłącznik czasowy: %1$d min</string>
+    <string name="sleep_off">Wyłącznik czasowy: wyłączony</string>
+    <string name="sleep_soon">Za minutę odtwarzanie się zakończy</string>
+    <string name="resume_from">Wznów od %1$s</string>
+    <string name="from_start">Od początku</string>
 </resources>

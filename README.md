@@ -70,6 +70,17 @@ The player comes first: *Watch TV* has the focus, so OK opens it on the last cha
 
 On every channel change, and with INFO or the left arrow at any time, the player shows at the bottom: channel number, logo and name; small chips with the picture (Full HD 1920×1080 50 fps), audio (E-AC-3 5.1), signal and SNR from the server (green / amber / red) and the bitrate the TV actually receives, plus REC while the channel is being recorded; the clock and date; what is on **now** with its time, a progress bar, minutes left and a short description; and what was on **before**, what comes **next** and **later**. INFO / left again or BACK hides it.
 
+## New in 0.17.0 – steady playback
+
+* **Damaged packets no longer end the playback.** Media3's MPEG-TS parser gave up on the whole stream (`ERROR_CODE_IO_UNSPECIFIED`) at a damaged piece of DVB subtitles, AC-3, H.264 or HEVC. Now only that piece is skipped, in the player, the TV app, previews and recordings.
+* **The picture comes back sooner:** the first reconnect after 0.3 s, the next ones after 1, 2 and 5 s. A message appears only when the outage lasts, and says in plain words what happened.
+* **Tunnelling:** when the TV's video path fails twice in a row on a channel, tunnelling is switched off until the channel changes.
+* **Playback diagnostics** (*Settings*, at the bottom): the last problems with time, channel and technical cause.
+* **Recordings:** *Resume from…* or *From the beginning*; after an error playback continues from the same place.
+* **Sleep timer** 30–120 min: assign it in *Settings → Remote shortcuts*.
+
+Tests: `gradle :app:testDebugUnitTest`; try a recording of your own with `TS_FILE=/path/file.ts`.
+
 ## Fixed in 0.12.1 – remote bindings
 
 The remote-action picker now fits the TV screen. Its choices scroll with D-pad navigation, the close button stays visible, and focus starts at the current binding.

@@ -165,6 +165,7 @@ class PersonalizationActivity : LookActivity() {
         Cfg.LAST_CHANNEL -> R.string.personal_action_last
         Cfg.AUDIO -> R.string.personal_action_audio
         Cfg.SUBTITLES -> R.string.personal_action_subs
+        Cfg.SLEEP -> R.string.personal_action_sleep
         else -> R.string.personal_action_rec
     })
 

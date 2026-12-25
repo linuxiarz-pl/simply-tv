@@ -143,7 +143,11 @@ object EpgSync {
      * TV database. Channels of servers switched off (or removed) disappear from the TV; a
      * server that cannot be reached keeps its channels until it answers again.
      * Returns the number of channels in the TV.
+     *
+     * One at a time: the hourly sync, "sync now" and the setup screen may overlap, and two
+     * runs that both see a channel missing would add it twice.
      */
+    @Synchronized
     fun run(ctx: Context): Int {
         val servers = io.simplytv.ServerConfig.all(ctx)
         val enabled = servers.filter { it.tvInput && it.configured }
@@ -316,7 +320,7 @@ object EpgSync {
         flush(ctx, ops)
         for (e in events.sortedBy { it.start }) {
             val row = rows[e.channelId] ?: continue
-            if (e.stop * 1000 < now - 6 * 3600_000L) continue
+            if (e.stop * 1000 < now - 6 * 3600_000L || e.stop <= e.start) continue
             val v = ContentValues().apply {
                 put(TvContract.Programs.COLUMN_CHANNEL_ID, row)
                 put(TvContract.Programs.COLUMN_TITLE, e.title)
